@@ -6,3 +6,18 @@ description = "A zero-panic Shunting-Yard expression compiler and RPN stack virt
 license = "MIT OR Apache-2.0"
 keywords = ["shunting-yard", "rpn", "stack-vm", "parser", "calculator"]
 categories = ["command-line-utilities", "compilers", "mathematics", "parsing"]
+
+[lints.rust]
+missing_docs = "warn"
+unused_crate_dependencies = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+
+# Zero-panic enforcement
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
