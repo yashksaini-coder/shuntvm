@@ -1,10 +1,8 @@
-use std::io;
+//! CLI entry point for shuntvm.
+
+use shuntvm::error::ShuntError;
 
 fn main() {
-    let mut input = String::new();
-    // Create a new mutable string for user input
-    io::stdin()
-        .read_line(&mut input)
-        .expect("Failed to read input"); // Read input
-    println!("{}", input);
+    let err = ShuntError::InvalidToken(String::from("@"));
+    println!("Test error: {err}");
 }
