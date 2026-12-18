@@ -1,4 +1,5 @@
-//! Lib entry point for shuntvm.
+//! Zero-panic Shunting-Yard expression compiler and RPN stack virtual machine.
+
 
 /// Custom error types for shuntvm.
 pub mod error;
@@ -8,3 +9,5 @@ pub mod lexer;
 pub mod parser;
 /// Token, Operator and Function enum and Operator precedence metadata
 pub mod token;
+/// RPN stack virtual machine and stateful variable memory.
+pub mod vm;
