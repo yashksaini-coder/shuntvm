@@ -6,10 +6,10 @@ pub mod error;
 pub mod lexer;
 /// Shunting-Yard parser converting infix tokens to RPN.
 pub mod parser;
-/// RPN stack virtual machine and stateful variable memory.
-pub mod vm;
 /// Token, Operator and Function enum and Operator precedence metadata
 pub mod token;
+/// RPN stack virtual machine and stateful variable memory.
+pub mod vm;
 
 use error::ShuntError;
 use lexer::tokenize;
