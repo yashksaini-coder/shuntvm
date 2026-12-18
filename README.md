@@ -43,7 +43,7 @@ Result<f64, ShuntError>
 - **Zero-Panic Execution**: Total resilience against invalid syntax, stack underflows, domain violations, and division by zero.
 - **Zero External Dependencies**: Implemented entirely with the Rust standard library (`std`).
 - **Multi-Base Numeric Literals**: Native support for IEEE-754 floats (`3.1415`), hexadecimal (`0xFF`), and binary (`0b1010`) literals.
-- **Bitwise Operations with Integer Guards**: Supports bitwise AND (`&`), OR (`|`), XOR (`^`), left shift (`lshift`), and right shift (`rshift`). Rejects floating-point numbers with fractional components via `ShuntError::IntegerRequired`.
+- **Bitwise Operations with Integer Guards**: Supports bitwise AND (`&`), OR (`|`), XOR (`xor`), left shift (`<<`), and right shift (`>>`). Rejects floating-point numbers with fractional components via `ShuntError::IntegerRequired`.
 - **Context-Aware Unary Operators**: Automatically distinguishes binary subtraction (`5 - 3`) from unary negation (`-5`, `3 * -2`, `--4`, `-5 ^ 2`) at the lexical boundary.
 - **Right-Associative Exponentiation**: Properly evaluates chained powers (`2 ^ 3 ^ 2` evaluates to `2 ^ 9 = 512`, not `64`).
 - **Stateful Register Memory**: Built-in constants (`pi`, `e`), automatic `ans` register tracking, and user-defined variable assignment (`x = 0x10 * 2`).
@@ -61,8 +61,8 @@ Operators are listed from highest to lowest precedence:
 |   **5**    | `-` (Unary)                                |     Right     | Unary negation                                     |
 |   **4**    | `*`, `/`, `%`                              |     Left      | Multiplication, division, modulo                   |
 |   **3**    | `+`, `-`                                   |     Left      | Addition, subtraction                              |
-|   **2**    | `lshift`, `rshift`                         |     Left      | Bitwise arithmetic shifts (integer guard enforced) |
-|   **1**    | `&`, `^` (xor), `\|`                       |     Left      | Bitwise AND, XOR, OR (integer guard enforced)      |
+|   **2**    | `<<`, `>>`                                 |     Left      | Bitwise arithmetic shifts (integer guard enforced) |
+|   **1**    | `&`, `xor`, `\|`                           |     Left      | Bitwise AND, XOR, OR (integer guard enforced)      |
 |   **0**    | `=`                                        |     Right     | Variable assignment (`ident = expr`)               |
 
 ---
