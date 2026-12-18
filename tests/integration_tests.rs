@@ -6,9 +6,10 @@ use shuntvm::lexer::tokenize;
 use shuntvm::vm::Engine;
 
 #[test]
-fn end_to_end_precedence_and_power_associativity() {
-    let val = eval_str("3 + 4 * 2 / (1 - 5) ^ 2 ^ 3").expect("valid expression");
+fn end_to_end_precedence_and_power_associativity() -> Result<(), ShuntError> {
+    let val = eval_str("3 + 4 * 2 / (1 - 5) ^ 2 ^ 3")?;
     assert!((val - 3.000_122_070_312_5).abs() < 1e-12);
+    Ok(())
 }
 
 #[test]
@@ -22,14 +23,16 @@ fn end_to_end_bases_and_bitwise() {
 }
 
 #[test]
-fn end_to_end_variables_and_ans() {
+fn end_to_end_variables_and_ans() -> Result<(), ShuntError> {
     let mut engine = Engine::new();
-    let r_tokens = tokenize("r = 5").expect("lex assignment");
+    let r_tokens = tokenize("r = 5")?;
     assert_eq!(engine.eval_tokens(&r_tokens), Ok(5.0));
 
-    let area_tokens = tokenize("pi * r ^ 2").expect("lex area");
-    let area = engine.eval_tokens(&area_tokens).expect("eval area");
-    assert!((area - (std::f64::consts::PI * 25.0)).abs() < 1e-12);
+    let area_tokens = tokenize("pi * r ^ 2")?;
+    let area = engine.eval_tokens(&area_tokens)?;
+    let expected = std::f64::consts::PI * 25.0;
+    assert!((area - expected).abs() < 1e-12);
+    Ok(())
 }
 
 #[test]
@@ -54,7 +57,10 @@ fn errors_are_typed_and_non_panicking() {
         eval_str("3.14.15"),
         Err(ShuntError::MalformedNumber(_))
     ));
-    assert!(matches!(eval_str("sqrt(-16)"), Err(ShuntError::DomainError(_))));
+    assert!(matches!(
+        eval_str("sqrt(-16)"),
+        Err(ShuntError::DomainError(_))
+    ));
     assert!(matches!(
         eval_str("3.5 & 2"),
         Err(ShuntError::IntegerRequired(_))
