@@ -1,7 +1,7 @@
 //! Defines the Token, Operator and Function enums, plus Operator precedence metadata.
 
 /// A lexical token in an expression.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Token {
     /// A floating-point number.
     Number(f64),
@@ -20,7 +20,7 @@ pub enum Token {
 }
 
 /// A supported mathematical function.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Function {
     /// Sine function.
     Sin,
@@ -37,7 +37,7 @@ pub enum Function {
 }
 
 /// A supported arithmetic or bitwise operator.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Operator {
     /// Addition operator.
     Add,
