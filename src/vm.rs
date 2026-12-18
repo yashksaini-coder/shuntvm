@@ -163,8 +163,8 @@ fn apply_binary(op: Operator, lhs: f64, rhs: f64) -> Result<f64, ShuntError> {
             int_to_f64(a | b)
         }
         Operator::BitwiseXor => {
-            let a = exact_i64(lhs, "^")?;
-            let b = exact_i64(rhs, "^")?;
+            let a = exact_i64(lhs, "xor")?;
+            let b = exact_i64(rhs, "xor")?;
             int_to_f64(a ^ b)
         }
         Operator::ShiftLeft => {
