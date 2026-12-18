@@ -37,7 +37,7 @@ pub enum Function {
 }
 
 /// A supported arithmetic or bitwise operator.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Operator {
     /// Addition operator.
     Add,
