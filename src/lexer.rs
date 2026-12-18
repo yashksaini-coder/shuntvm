@@ -41,7 +41,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ShuntError> {
             prev_kind = PrevKind::Operand;
         } else if ch.is_alphabetic() || ch == '_' {
             let tok = scan_word(&mut chars);
-            prev_kind = if matches!(tok, Token::Func(_)) {
+            prev_kind = if matches!(tok, Token::Func(_) | Token::Op(_)) {
                 PrevKind::Operator
             } else {
                 PrevKind::Operand
@@ -188,7 +188,7 @@ fn scan_decimal_number(
     Ok(value)
 }
 
-/// Greedily consumes `[a-zA-Z0-9_]+` and resolves built-in functions vs. identifiers.
+/// Greedily consumes `[a-zA-Z0-9_]+` and resolves built-in functions and the `xor` keyword vs. identifiers.
 fn scan_word(chars: &mut Peekable<CharIndices<'_>>) -> Token {
     let mut word = String::new();
 
@@ -208,6 +208,7 @@ fn scan_word(chars: &mut Peekable<CharIndices<'_>>) -> Token {
         "abs" => Token::Func(Function::Abs),
         "log" => Token::Func(Function::Log),
         "fact" => Token::Func(Function::Fact),
+        "xor" => Token::Op(Operator::BitwiseXor),
         _ => Token::Identifier(word),
     }
 }
@@ -251,7 +252,7 @@ fn scan_single_char(
         '%' => Ok((Token::Op(Operator::Modulo), PrevKind::Operator)),
         '&' => Ok((Token::Op(Operator::BitwiseAnd), PrevKind::Operator)),
         '|' => Ok((Token::Op(Operator::BitwiseOr), PrevKind::Operator)),
-        '^' => Ok((Token::Op(Operator::BitwiseXor), PrevKind::Operator)),
+        '^' => Ok((Token::Op(Operator::Power), PrevKind::Operator)),
         '=' => Ok((Token::Assign, PrevKind::Assign)),
         '(' => Ok((Token::LeftParen, PrevKind::OpenParen)),
         ')' => Ok((Token::RightParen, PrevKind::Operand)),
@@ -356,6 +357,22 @@ mod tests {
                 Token::Number(1.0),
                 Token::Op(Operator::Power),
                 Token::Number(2.0),
+            ])
+        );
+    }
+
+    #[test]
+    fn caret_is_power_and_xor_is_a_keyword() {
+        let result = tokenize("2 ^ 3 xor -1");
+        assert_eq!(
+            result,
+            Ok(vec![
+                Token::Number(2.0),
+                Token::Op(Operator::Power),
+                Token::Number(3.0),
+                Token::Op(Operator::BitwiseXor),
+                Token::Op(Operator::UnaryMinus),
+                Token::Number(1.0),
             ])
         );
     }
