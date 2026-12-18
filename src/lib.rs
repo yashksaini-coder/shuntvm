@@ -8,6 +8,8 @@ pub mod lexer;
 pub mod parser;
 /// RPN stack virtual machine and stateful variable memory.
 pub mod vm;
+/// Token, Operator and Function enum and Operator precedence metadata
+pub mod token;
 
 use error::ShuntError;
 use lexer::tokenize;
