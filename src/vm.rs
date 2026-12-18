@@ -84,7 +84,7 @@ impl Engine {
                 }
                 Token::Func(func) => {
                     let arg = pop_one(&mut stack, "function arg")?;
-                    let res = apply_func(func.clone(), arg)?;
+                    let res = apply_func(*func, arg)?;
                     stack.push(res);
                 }
                 Token::Assign | Token::LeftParen | Token::RightParen => {
@@ -109,17 +109,28 @@ fn pop_one(stack: &mut Vec<f64>, ctx: &str) -> Result<f64, ShuntError> {
         .ok_or_else(|| ShuntError::StackUnderflow(String::from(ctx)))
 }
 
+/// 2^63: the first magnitude an `i64` cannot hold. `-2^63` itself is still in range.
+const I64_BOUND: f64 = 9_223_372_036_854_775_808.0;
+
 fn exact_i64(value: f64, op_name: &str) -> Result<i64, ShuntError> {
     if !value.is_finite() || value.fract() != 0.0 {
         return Err(ShuntError::IntegerRequired(String::from(op_name)));
     }
-    if value < i64::MIN as f64 || value > i64::MAX as f64 {
+    if !(-I64_BOUND..I64_BOUND).contains(&value) {
         return Err(ShuntError::DomainError(format!(
             "{op_name} operand out of i64 range"
         )));
     }
     #[allow(clippy::cast_possible_truncation)]
     Ok(value as i64)
+}
+
+/// Converts an integer result back to the VM's `f64` value type.
+// ponytail: magnitudes above 2^53 round to the nearest float; switch the VM to an
+// int/float value enum if exact 64-bit bitwise results are ever needed.
+#[allow(clippy::cast_precision_loss)]
+const fn int_to_f64(value: i64) -> f64 {
+    value as f64
 }
 
 fn apply_binary(op: Operator, lhs: f64, rhs: f64) -> Result<f64, ShuntError> {
@@ -144,38 +155,36 @@ fn apply_binary(op: Operator, lhs: f64, rhs: f64) -> Result<f64, ShuntError> {
         Operator::BitwiseAnd => {
             let a = exact_i64(lhs, "&")?;
             let b = exact_i64(rhs, "&")?;
-            (a & b) as f64
+            int_to_f64(a & b)
         }
         Operator::BitwiseOr => {
             let a = exact_i64(lhs, "|")?;
             let b = exact_i64(rhs, "|")?;
-            (a | b) as f64
+            int_to_f64(a | b)
         }
         Operator::BitwiseXor => {
             let a = exact_i64(lhs, "^")?;
             let b = exact_i64(rhs, "^")?;
-            (a ^ b) as f64
+            int_to_f64(a ^ b)
         }
         Operator::ShiftLeft => {
             let a = exact_i64(lhs, "<<")?;
             let b = exact_i64(rhs, "<<")?;
             let shift = u32::try_from(b)
                 .map_err(|_| ShuntError::DomainError(String::from("negative shift count")))?;
-            a.wrapping_shl(shift) as f64
+            int_to_f64(a.wrapping_shl(shift))
         }
         Operator::ShiftRight => {
             let a = exact_i64(lhs, ">>")?;
             let b = exact_i64(rhs, ">>")?;
             let shift = u32::try_from(b)
                 .map_err(|_| ShuntError::DomainError(String::from("negative shift count")))?;
-            a.wrapping_shr(shift) as f64
+            int_to_f64(a.wrapping_shr(shift))
         }
     };
 
     if !out.is_finite() {
-        return Err(ShuntError::DomainError(String::from(
-            "non-finite result",
-        )));
+        return Err(ShuntError::DomainError(String::from("non-finite result")));
     }
     Ok(out)
 }
@@ -202,17 +211,14 @@ fn apply_func(func: Function, arg: f64) -> Result<f64, ShuntError> {
             arg.ln()
         }
         Function::Fact => {
-            let n = exact_i64(arg, "fact")?;
-            if n < 0 || n > 20 {
-                return Err(ShuntError::DomainError(String::from(
-                    "fact supports integers 0..=20",
-                )));
-            }
-            let mut acc: u64 = 1;
-            for i in 2..=n as u64 {
-                acc = acc.saturating_mul(i);
-            }
-            acc as f64
+            let n = u32::try_from(exact_i64(arg, "fact")?)
+                .ok()
+                .filter(|n| *n <= 20)
+                .ok_or_else(|| {
+                    ShuntError::DomainError(String::from("fact supports integers 0..=20"))
+                })?;
+            // Every factorial up to 20! is exactly representable in an f64.
+            (2..=n).map(f64::from).product()
         }
     };
 
