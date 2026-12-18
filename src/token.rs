@@ -20,7 +20,7 @@ pub enum Token {
 }
 
 /// A supported mathematical function.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Function {
     /// Sine function.
     Sin,
@@ -37,7 +37,7 @@ pub enum Function {
 }
 
 /// A supported arithmetic or bitwise operator.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operator {
     /// Addition operator.
     Add,

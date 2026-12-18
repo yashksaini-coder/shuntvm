@@ -1,7 +1,7 @@
 use std::fmt;
 
 ///Making a custom error `ShuntError` for this cli tool
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShuntError {
     ///Triggers when there is a invalid or malformed character during tokenization
     InvalidToken(String),
