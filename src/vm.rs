@@ -84,7 +84,7 @@ impl Engine {
                 }
                 Token::Func(func) => {
                     let arg = pop_one(&mut stack, "function arg")?;
-                    let res = apply_func(*func, arg)?;
+                    let res = apply_func(func.clone(), arg)?;
                     stack.push(res);
                 }
                 Token::Assign | Token::LeftParen | Token::RightParen => {
