@@ -40,7 +40,6 @@ pub fn parse(tokens: &[Token]) -> Result<Vec<Token>, ShuntError> {
             Token::Op(curr_op) => {
                 while let Some(top) = op_stack.last() {
                     match top {
-                        Token::LeftParen => break,
                         Token::Func(_) => {
                             if let Some(func_tok) = op_stack.pop() {
                                 output.push(func_tok);
