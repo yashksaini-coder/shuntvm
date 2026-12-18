@@ -129,15 +129,15 @@ fn main() -> Result<(), ShuntError> {
 
 Every failure state across the lexer, parser, and virtual machine maps to a deterministic variant in `ShuntError`:
 
-- `UnexpectedChar(char, usize)` — Unrecognized symbol encountered at byte/char offset.
+- `InvalidToken(String)` — Unrecognized or malformed token encountered during tokenization.
 - `MalformedNumber(String)` — Invalid numeric literal (e.g., `3.14.15`, `0xZZ`, lone `.`).
-- `MismatchedParentheses` — Unclosed `(` or stray `)` detected during Shunting-Yard compilation.
+- `MismatchedParenthesis` — Unclosed `(` or stray `)` detected during Shunting-Yard compilation.
 - `EmptyExpression` — Empty input or whitespace-only expression.
 - `StackUnderflow(String)` — Operator or function invoked with insufficient operands on the VM stack.
 - `TrailingValues(usize)` — Evaluation terminated with multiple unconsumed values on the stack (e.g., `5 5`).
 - `DivisionByZero` — Attempted division (`/`) or modulo (`%`) by `0.0`.
 - `DomainError(String)` — Mathematical domain violation (e.g., `sqrt(-1)`, `log(0)`).
-- `UndefinedVariable(String)` — Referenced identifier does not exist in VM register memory.
+- `UndefinedValue(String)` — Referenced identifier does not exist in VM register memory.
 - `IntegerRequired(String)` — Bitwise or factorial operation invoked on a number with a non-zero fractional part.
 
 ---
