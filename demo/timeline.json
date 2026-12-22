@@ -1,0 +1,37 @@
+{
+  "fps": 60, "width": 1920, "height": 1080, "duration": 75,
+  "font": "JetBrainsMono Nerd Font",
+  "palette": {
+    "bg": "#12100E", "bgLift": "#1E1A16", "panel": "#1A1714", "line": "#3A332C",
+    "text": "#F3EBDD", "muted": "#9C9081",
+    "ident": "#6FC3B2", "number": "#F2B84B", "operator": "#F0784A", "error": "#E5484D"
+  },
+  "captionSafeBottom": 170,
+  "scenes": [
+    {"id": "problem", "engine": "terminal", "start": 0,  "secs": 7},
+    {"id": "drop",    "engine": "terminal", "start": 7,  "secs": 8},
+    {"id": "lexer",   "engine": "manim",    "start": 15, "secs": 12},
+    {"id": "yard",    "engine": "manim",    "start": 27, "secs": 19},
+    {"id": "vm",      "engine": "manim",    "start": 46, "secs": 15},
+    {"id": "proof",   "engine": "terminal", "start": 61, "secs": 14}
+  ],
+  "vo": [
+    {"t": 0.6,  "text": "Type bad math into most programs, and something breaks."},
+    {"t": 7.8,  "text": "This is shuntvm."},
+    {"t": 9.8,  "text": "Bad input. Clean error. No panic."},
+    {"t": 15.6, "text": "First, the lexer."},
+    {"t": 18.0, "text": "Text goes in. Tokens come out."},
+    {"t": 22.0, "text": "Names. Numbers. Operators."},
+    {"t": 27.6, "text": "Then, Dijkstra's shunting yard."},
+    {"t": 31.0, "text": "Names and numbers roll straight through."},
+    {"t": 34.6, "text": "Operators wait their turn."},
+    {"t": 38.6, "text": "Power binds tighter, so it leaves first."},
+    {"t": 46.6, "text": "Now, the machine."},
+    {"t": 48.6, "text": "Push. Push. Push."},
+    {"t": 52.0, "text": "Pop two. Push one."},
+    {"t": 56.4, "text": "One stack. One answer."},
+    {"t": 61.8, "text": "Powers group right to left. Impossible shifts get refused."},
+    {"t": 67.4, "text": "Pure Rust. Zero dependencies."},
+    {"t": 70.0, "text": "shuntvm."}
+  ]
+}
