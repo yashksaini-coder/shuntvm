@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::error::ShuntError;
+use crate::lexer::tokenize;
 use crate::parser::parse;
 use crate::token::{Function, Operator, Token};
 
@@ -27,6 +28,16 @@ impl Engine {
         vars.insert(String::from("e"), std::f64::consts::E);
         vars.insert(String::from("ans"), 0.0);
         Self { vars }
+    }
+
+    /// Lexes and evaluates one line of input (supporting optional `ident = expr` assignment).
+    ///
+    /// # Errors
+    ///
+    /// Returns a typed [`ShuntError`] on lexing, parsing, or evaluation faults.
+    pub fn eval(&mut self, input: &str) -> Result<f64, ShuntError> {
+        let tokens = tokenize(input)?;
+        self.eval_tokens(&tokens)
     }
 
     /// Evaluates an infix token stream (supporting optional `ident = expr` assignment).

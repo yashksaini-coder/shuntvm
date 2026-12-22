@@ -11,9 +11,13 @@ pub mod token;
 /// RPN stack virtual machine and stateful variable memory.
 pub mod vm;
 
-use error::ShuntError;
-use lexer::tokenize;
-use vm::Engine;
+pub use error::ShuntError;
+pub use vm::Engine;
+
+/// Compiles the README's Rust examples as doctests so they cannot drift from the API.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
 /// Evaluates a single expression string using a fresh [`Engine`].
 ///
@@ -21,7 +25,5 @@ use vm::Engine;
 ///
 /// Returns a typed [`ShuntError`] on lexing, parsing, or evaluation faults.
 pub fn eval_str(input: &str) -> Result<f64, ShuntError> {
-    let mut engine = Engine::new();
-    let tokens = tokenize(input)?;
-    engine.eval_tokens(&tokens)
+    Engine::new().eval(input)
 }

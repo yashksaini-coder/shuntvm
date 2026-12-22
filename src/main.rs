@@ -2,8 +2,7 @@
 
 use std::io::{self, BufRead, Write};
 
-use shuntvm::lexer::tokenize;
-use shuntvm::vm::Engine;
+use shuntvm::Engine;
 
 fn main() {
     let mut engine = Engine::new();
@@ -25,7 +24,7 @@ fn main() {
             break;
         }
 
-        match tokenize(trimmed).and_then(|tokens| engine.eval_tokens(&tokens)) {
+        match engine.eval(trimmed) {
             Ok(val) => {
                 let _ = writeln!(stdout, "{val}");
             }
