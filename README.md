@@ -80,19 +80,19 @@ cd shuntvm
 cargo run --release
 ```
 
-Example session (each expression is followed by the REPL's reply):
+Example session:
 
 ```text
 shuntvm v0.1.0 — Type 'exit' or 'quit' to leave.
-3 + 4 * 2 / (1 - 5) ^ 2 ^ 3
+› 3 + 4 * 2 / (1 - 5) ^ 2 ^ 3
 3.0001220703125
-mask = 0b1010 | 0x05
+› mask = 0b1010 | 0x05
 15
-(mask & 0x0F) + sqrt(16)
+› (mask & 0x0F) + sqrt(16)
 19
-3.5 & 2
+› 3.5 & 2
 Error: integer operand required for '&'
-10 / (5 - 5)
+› 10 / (5 - 5)
 Error: division by zero
 ```
 
