@@ -1,8 +1,7 @@
 # shuntvm
 
-[![Crates.io](https://img.shields.io/crates/v/shuntvm.svg)](https://crates.io/crates/shuntvm)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](#license)
-[![Zero Panic](https://img.shields.io/badge/safety-zero--panic-brightgreen.svg)](#safety-guarantees)
+[![Zero Panic](https://img.shields.io/badge/safety-zero--panic-brightgreen.svg)](#safety--error-taxonomy-shunterror)
 
 **`shuntvm`** is a deterministic, zero-dependency mathematical and bitwise expression engine written in safe Rust. It compiles infix expressions into Reverse Polish Notation (RPN) via Dijkstra's Shunting-Yard algorithm and executes the resulting bytecode stream on a stateful stack virtual machine.
 
