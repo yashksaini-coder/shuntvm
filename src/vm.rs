@@ -7,6 +7,9 @@ use crate::lexer::tokenize;
 use crate::parser::parse;
 use crate::token::{Function, Operator, Token};
 
+/// Built-in constants. They are seeded into every engine and cannot be reassigned.
+const CONSTANTS: [(&str, f64); 2] = [("pi", std::f64::consts::PI), ("e", std::f64::consts::E)];
+
 /// Stateful evaluator holding constants, `ans`, and user-defined variables.
 #[derive(Debug, Clone)]
 pub struct Engine {
@@ -23,9 +26,10 @@ impl Engine {
     /// Creates a new engine pre-seeded with `pi`, `e`, and `ans = 0.0`.
     #[must_use]
     pub fn new() -> Self {
-        let mut vars = HashMap::new();
-        vars.insert(String::from("pi"), std::f64::consts::PI);
-        vars.insert(String::from("e"), std::f64::consts::E);
+        let mut vars: HashMap<String, f64> = CONSTANTS
+            .iter()
+            .map(|(name, value)| (String::from(*name), *value))
+            .collect();
         vars.insert(String::from("ans"), 0.0);
         Self { vars }
     }
@@ -45,9 +49,13 @@ impl Engine {
     /// # Errors
     ///
     /// Returns a typed [`ShuntError`] on parse failure, stack underflow,
-    /// division by zero, domain violations, or invalid integer operands.
+    /// division by zero, domain violations, invalid integer operands, or an
+    /// attempt to assign to a built-in constant.
     pub fn eval_tokens(&mut self, tokens: &[Token]) -> Result<f64, ShuntError> {
         if let [Token::Identifier(name), Token::Assign, rest @ ..] = tokens {
+            if CONSTANTS.iter().any(|(constant, _)| constant == name) {
+                return Err(ShuntError::ConstantAssignment(name.clone()));
+            }
             if rest.is_empty() {
                 return Err(ShuntError::EmptyExpression);
             }

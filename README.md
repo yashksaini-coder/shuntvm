@@ -138,6 +138,7 @@ Every failure state across the lexer, parser, and virtual machine maps to a dete
 - `DivisionByZero` — Attempted division (`/`) or modulo (`%`) by `0.0`.
 - `DomainError(String)` — Mathematical domain violation (e.g., `sqrt(-1)`, `log(0)`).
 - `UndefinedValue(String)` — Referenced identifier does not exist in VM register memory.
+- `ConstantAssignment(String)` — Attempted to assign to a built-in constant (`pi`, `e`).
 - `IntegerRequired(String)` — Bitwise or factorial operation invoked on a number with a non-zero fractional part.
 
 ---

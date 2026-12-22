@@ -32,6 +32,9 @@ pub enum ShuntError {
 
     ///Bitwise op or factorial called on a float with a fractional part
     IntegerRequired(String),
+
+    ///Attempted to assign to a built-in constant (`pi`, `e`)
+    ConstantAssignment(String),
 }
 
 impl fmt::Display for ShuntError {
@@ -49,6 +52,7 @@ impl fmt::Display for ShuntError {
             Self::DomainError(msg) => write!(f, "math domain error: {msg}"),
             Self::UndefinedValue(name) => write!(f, "undefined variable: '{name}'"),
             Self::IntegerRequired(op) => write!(f, "integer operand required for '{op}'"),
+            Self::ConstantAssignment(name) => write!(f, "cannot assign to constant '{name}'"),
         }
     }
 }
