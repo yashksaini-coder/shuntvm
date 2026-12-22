@@ -4,10 +4,10 @@
 | --- | --- | --- |
 | 1. Script and timings | done (approved) | `timeline.json` |
 | 2. Manim scenes (lexer, yard, vm) | done | `manim/scenes.py` |
-| 3. Terminal scenes (problem, drop, proof) | in progress | `terminal/` |
-| 4. Silent cut + captions | todo | `out/` |
-| 5. Voiceover (ElevenLabs, calm narrator) | todo | `audio/` |
-| 6. Sound effects | todo | `sfx-cues.json` |
+| 3. Terminal scenes (problem, drop, proof) | done | `terminal/` |
+| 4. Silent cut + captions | done, awaiting feedback | `assemble.sh` -> `out/captioned.mp4`, `out/clean.mp4` |
+| 5. Voiceover (ElevenLabs, calm narrator) | next: needs a session where the ElevenLabs tools load; send a voice sample before the full read | `audio/` |
+| 6. Sound effects | cue list drafted, sounds todo | `sfx-cues.json` |
 | 7. Music | deferred by choice | |
 | 8. Final masters | todo | `out/` |
 

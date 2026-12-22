@@ -1,0 +1,16 @@
+{
+  "comment": "Film-time seconds, measured from the rendered clips. One sound per story turn. 'hit' offsets get measured once the sounds are generated.",
+  "cues": [
+    {"t": 1.20,  "sound": "key-enter",   "db": -13, "why": "first bad line is submitted"},
+    {"t": 3.70,  "sound": "part-drop",   "db": -12, "why": "the * falls out of line"},
+    {"t": 7.80,  "sound": "stamp",       "db": -9,  "why": "shuntvm name lands"},
+    {"t": 10.65, "sound": "soft-thud",   "db": -13, "why": "first clean error"},
+    {"t": 21.45, "sound": "tile-settle", "db": -13, "why": "five tokens settle"},
+    {"t": 35.10, "sound": "rail-clunk",  "db": -12, "why": "^ parks on top of *"},
+    {"t": 40.00, "sound": "tile-slide",  "db": -13, "why": "^ leaves first"},
+    {"t": 53.85, "sound": "tile-settle", "db": -13, "why": "25 is pushed"},
+    {"t": 58.15, "sound": "big-hit",     "db": -8,  "why": "the answer, the one big hit"},
+    {"t": 65.05, "sound": "soft-thud",   "db": -12, "why": "shift refused"},
+    {"t": 70.00, "sound": "stamp",       "db": -9,  "why": "closing name"}
+  ]
+}
