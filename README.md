@@ -153,4 +153,4 @@ cargo clippy -- -D warnings
 
 ## License
 
-Licensed [MIT license](LICENSE) at your option.
+Licensed under either of the [MIT license](LICENSE) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
