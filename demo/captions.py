@@ -27,8 +27,9 @@ srt, events = [], []
 for i, line in enumerate(lines):
     start = line["t"]
     following = lines[i + 1]["t"] if i + 1 < len(lines) else tl["duration"]
-    # Reading time: 15 characters a second plus a beat, never touching the next line.
-    end = min(start + max(1.4, len(line["text"]) / 15 + 0.6), following - 0.05)
+    # Hold briefly after the last phrase, never touching the next line.
+    cut_in, cut_out, at = line["cuts"][-1]
+    end = min(at + cut_out - cut_in + 0.5, following - 0.05)
     srt.append(f"{i + 1}\n{stamp(start, ',', 3)} --> {stamp(end, ',', 3)}\n{line['text']}\n")
     events.append(f"Dialogue: 0,{stamp(start, '.', 2)},{stamp(end, '.', 2)},Cap,,0,0,0,,{line['text']}")
 

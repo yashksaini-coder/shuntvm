@@ -1,7 +1,7 @@
 """Mixes voiceover, sound effects and optional music onto the silent cuts.
 
 usage: python3 mix.py [--music FILE]
-  audio/vo/00.mp3 ...   one file per timeline.json "vo" line, placed at its "t"
+  audio/voiceover.mp3   the full read; timeline.json "cuts" are [start, end, film time] per phrase
   audio/sfx/NAME.mp3    one file per sound named in sfx-cues.json
 Missing files are reported and skipped, so a partial mix still previews.
 Writes out/final-captioned.mp4 and out/final-clean.mp4 at -14 LUFS.
@@ -46,9 +46,19 @@ def seconds(path):
 inputs, chains, voice, effects, missing = [], [], [], [], []
 
 
-def place(path, start, gain, group):
+def place(path, start, gain, group, cut=None):
     n = len(inputs) // 2
     inputs.extend(["-i", path])
+    if cut:  # keep breath around the phrase; 8 ms ramps stop clicks at the cut
+        head, tail = min(0.05, cut[0]), 0.09
+        size = cut[1] - cut[0] + head + tail
+        chains.append(
+            f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,atrim={cut[0] - head:.3f}:{cut[1] + tail:.3f},"
+            f"asetpts=PTS-STARTPTS,afade=t=in:d=0.008,afade=t=out:st={size - 0.008:.3f}:d=0.008,"
+            f"volume={gain:.2f}dB,adelay={round((start - head) * 1000)}:all=1[a{n}]"
+        )
+        group.append(f"[a{n}]")
+        return
     trim = f"atrim=start={-start:.3f},asetpts=PTS-STARTPTS," if start < 0 else ""
     chains.append(
         f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,{trim}"
@@ -57,16 +67,14 @@ def place(path, start, gain, group):
     group.append(f"[a{n}]")
 
 
-for i, line in enumerate(tl["vo"]):
-    path = HERE / f"audio/vo/{i:02d}.mp3"
-    if not path.exists():
-        missing.append(path.name)
-        continue
-    end = line["t"] + seconds(path)
-    limit = tl["vo"][i + 1]["t"] if i + 1 < len(tl["vo"]) else length
-    if end > limit:
-        print(f"OVERLAP line {i:02d} runs {end - limit:.2f}s past the next line: {line['text']}")
-    place(path, line["t"], -3 - peak(path)[0], voice)
+read = HERE / "audio/voiceover.mp3"
+if read.exists():
+    gain = -3 - peak(read)[0]
+    for line in tl["vo"]:
+        for start, end, at in line["cuts"]:
+            place(read, at, gain, voice, cut=(start, end))
+else:
+    missing.append(read.name)
 
 for cue in cues:
     path = HERE / f"audio/sfx/{cue['sound']}.mp3"
