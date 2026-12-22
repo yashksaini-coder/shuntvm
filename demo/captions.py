@@ -42,7 +42,7 @@ PlayResY: {tl['height']}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
-Style: Cap,{tl['font']},44,{ass_color(p['text'])},{ass_color(p['bg'])},{ass_color(p['bg'])},-1,1,4,0,2,120,120,62
+Style: Cap,{tl['font']},60,{ass_color(p['text'])},{ass_color(p['bg'])},{ass_color(p['bg'])},-1,1,4,0,2,100,100,54
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
