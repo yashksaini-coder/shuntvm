@@ -136,6 +136,14 @@ fn exact_i64(value: f64, op_name: &str) -> Result<i64, ShuntError> {
     Ok(value as i64)
 }
 
+/// Validates a shift count: an integer in `0..=63`, so the shift can never wrap.
+fn shift_count(value: f64, op_name: &str) -> Result<u32, ShuntError> {
+    u32::try_from(exact_i64(value, op_name)?)
+        .ok()
+        .filter(|count| *count < i64::BITS)
+        .ok_or_else(|| ShuntError::DomainError(format!("{op_name} count must be in 0..=63")))
+}
+
 /// Converts an integer result back to the VM's `f64` value type.
 // ponytail: magnitudes above 2^53 round to the nearest float; switch the VM to an
 // int/float value enum if exact 64-bit bitwise results are ever needed.
@@ -180,17 +188,11 @@ fn apply_binary(op: Operator, lhs: f64, rhs: f64) -> Result<f64, ShuntError> {
         }
         Operator::ShiftLeft => {
             let a = exact_i64(lhs, "<<")?;
-            let b = exact_i64(rhs, "<<")?;
-            let shift = u32::try_from(b)
-                .map_err(|_| ShuntError::DomainError(String::from("negative shift count")))?;
-            int_to_f64(a.wrapping_shl(shift))
+            int_to_f64(a.wrapping_shl(shift_count(rhs, "<<")?))
         }
         Operator::ShiftRight => {
             let a = exact_i64(lhs, ">>")?;
-            let b = exact_i64(rhs, ">>")?;
-            let shift = u32::try_from(b)
-                .map_err(|_| ShuntError::DomainError(String::from("negative shift count")))?;
-            int_to_f64(a.wrapping_shr(shift))
+            int_to_f64(a.wrapping_shr(shift_count(rhs, ">>")?))
         }
     };
 

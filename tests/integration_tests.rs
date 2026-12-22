@@ -66,6 +66,15 @@ fn errors_are_typed_and_non_panicking() {
         Err(ShuntError::IntegerRequired(_))
     ));
     assert!(matches!(
+        eval_str("1 << 64"),
+        Err(ShuntError::DomainError(_))
+    ));
+    assert!(matches!(
+        eval_str("1 >> -1"),
+        Err(ShuntError::DomainError(_))
+    ));
+    assert_eq!(eval_str("1 << 62"), Ok(4_611_686_018_427_387_904.0));
+    assert!(matches!(
         eval_str("missing_var + 1"),
         Err(ShuntError::UndefinedValue(_))
     ));
