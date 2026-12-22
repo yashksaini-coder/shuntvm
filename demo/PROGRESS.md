@@ -3,7 +3,7 @@
 | Step | Status | Artifact |
 | --- | --- | --- |
 | 1. Script and timings | done (approved) | `timeline.json` |
-| 2. Manim scenes (lexer, yard, vm) | in progress | `manim/scenes.py` |
+| 2. Manim scenes (lexer, yard, vm) | done | `manim/scenes.py` |
 | 3. Terminal scenes (problem, drop, proof) | in progress | `terminal/` |
 | 4. Silent cut + captions | todo | `out/` |
 | 5. Voiceover (ElevenLabs, calm narrator) | todo | `audio/` |
