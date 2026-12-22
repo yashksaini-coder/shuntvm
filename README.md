@@ -55,13 +55,15 @@ Operators are listed from highest to lowest precedence:
 
 | Precedence | Operator / Construct                       | Associativity | Description                                        |
 | :--------: | :----------------------------------------- | :-----------: | :------------------------------------------------- |
-|   **6**    | `sin`, `cos`, `sqrt`, `abs`, `log`, `fact` |    Prefix     | Built-in scientific & combinatorial functions      |
-|   **5**    | `^` (or `**`)                              |     Right     | Exponentiation                                     |
-|   **5**    | `-` (Unary)                                |     Right     | Unary negation                                     |
-|   **4**    | `*`, `/`, `%`                              |     Left      | Multiplication, division, modulo                   |
-|   **3**    | `+`, `-`                                   |     Left      | Addition, subtraction                              |
-|   **2**    | `<<`, `>>`                                 |     Left      | Bitwise arithmetic shifts (integer guard enforced) |
-|   **1**    | `&`, `xor`, `\|`                           |     Left      | Bitwise AND, XOR, OR (integer guard enforced)      |
+|   **9**    | `sin`, `cos`, `sqrt`, `abs`, `log`, `fact` |    Prefix     | Built-in scientific & combinatorial functions      |
+|   **8**    | `-` (Unary)                                |     Right     | Unary negation, so `-5 ^ 2` is `(-5) ^ 2 = 25`     |
+|   **7**    | `^` (or `**`)                              |     Right     | Exponentiation                                     |
+|   **6**    | `*`, `/`, `%`                              |     Left      | Multiplication, division, modulo                   |
+|   **5**    | `+`, `-`                                   |     Left      | Addition, subtraction                              |
+|   **4**    | `<<`, `>>`                                 |     Left      | Bitwise shifts (integer guard enforced)            |
+|   **3**    | `&`                                        |     Left      | Bitwise AND (integer guard enforced)               |
+|   **2**    | `xor`                                      |     Left      | Bitwise XOR (integer guard enforced)               |
+|   **1**    | `\|`                                       |     Left      | Bitwise OR (integer guard enforced)                |
 |   **0**    | `=`                                        |     Right     | Variable assignment (`ident = expr`)               |
 
 ---
