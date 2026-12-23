@@ -36,7 +36,7 @@ fn main() {
             continue;
         }
         if matches!(trimmed, "exit" | "quit") {
-            break;
+            return;
         }
 
         match engine.eval(trimmed) {
@@ -48,5 +48,10 @@ fn main() {
             }
         }
         prompt(&mut stdout, interactive);
+    }
+
+    // Input ended without `exit` (Ctrl+D): leave the shell prompt on its own line.
+    if interactive {
+        let _ = writeln!(stdout);
     }
 }
