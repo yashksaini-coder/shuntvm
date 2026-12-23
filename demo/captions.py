@@ -1,4 +1,4 @@
-"""Projects timeline.json voiceover lines into captions: out/demo.srt and out/demo.ass."""
+"""Projects timeline.json voiceover lines into captions: out/captions.srt and out/captions.ass."""
 
 import json
 from pathlib import Path
@@ -33,9 +33,9 @@ for i, line in enumerate(lines):
     srt.append(f"{i + 1}\n{stamp(start, ',', 3)} --> {stamp(end, ',', 3)}\n{line['text']}\n")
     events.append(f"Dialogue: 0,{stamp(start, '.', 2)},{stamp(end, '.', 2)},Cap,,0,0,0,,{line['text']}")
 
-(out / "demo.srt").write_text("\n".join(srt))
+(out / "captions.srt").write_text("\n".join(srt))
 p = tl["palette"]
-(out / "demo.ass").write_text(
+(out / "captions.ass").write_text(
     f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {tl['width']}
