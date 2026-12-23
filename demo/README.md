@@ -1,7 +1,6 @@
 # Demo film
 
-Source for the 75-second shuntvm demo. The finished film is attached to the
-[GitHub releases](https://github.com/yashksaini-coder/shuntvm/releases).
+Source for the 75-second shuntvm demo film.
 
 | Path | What it is |
 | --- | --- |

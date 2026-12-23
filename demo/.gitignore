@@ -1,4 +1,4 @@
-# Finished films, attached to GitHub releases instead of committed
+# Finished films, kept out of git because of their size
 dist/
 # Recorded narration and render intermediates
 audio/
