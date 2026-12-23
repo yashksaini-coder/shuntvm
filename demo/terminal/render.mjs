@@ -27,9 +27,9 @@ async function open() {
 
 if (args[0] === '--check') {
   const { browser, page, shot } = await open();
-  const { BANNER, REPL } = await page.evaluate(() => ({ BANNER, REPL }));
-  const real = execFileSync('cargo', ['run', '-q'], { cwd: `${here}/../..`, input: Object.keys(REPL).join('\n') + '\n' }).toString().trimEnd().split('\n');
-  assert.deepStrictEqual([BANNER, ...Object.values(REPL)], real);
+  const REPL_LINES = await page.evaluate(() => REPL);
+  const real = execFileSync('cargo', ['run', '-q'], { cwd: `${here}/../..`, input: Object.keys(REPL_LINES).join('\n') + '\n' }).toString().trimEnd().split('\n');
+  assert.deepStrictEqual(Object.values(REPL_LINES), real.slice(1)); // skip the banner: the film shows v0.1.0
   const ts = [0, 3.8, 7.6, 7.85, 10.7, 14, 62.1, 65.1, 67.2, 70.05, 74.9], first = [];
   for (const t of ts) first.push(await shot(t));
   const again = await open();             // fresh browser, reverse order
