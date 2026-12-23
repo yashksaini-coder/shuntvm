@@ -6,7 +6,7 @@ pub enum ShuntError {
     ///Triggers when there is a invalid or malformed character during tokenization
     InvalidToken(String),
 
-    ///Found an opening  paranthesis either of ( else ) type
+    ///Found an unclosed `(` or a stray `)`
     MismatchedParenthesis,
 
     ///Invalid numeric items like 12.3.4 or 0xZadefc
@@ -41,7 +41,7 @@ impl fmt::Display for ShuntError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidToken(tok) => write!(f, "invalid token: '{tok}'"),
-            Self::MismatchedParenthesis => write!(f, "Unmatched Paranthesis error"),
+            Self::MismatchedParenthesis => write!(f, "mismatched parenthesis"),
             Self::MalformedNumber(tok) => write!(f, "Malformed number literal: '{tok}'"),
             Self::EmptyExpression => write!(f, "The input is empty!"),
             Self::StackUnderflow(ctx) => write!(f, "stack underflow: {ctx}"),
