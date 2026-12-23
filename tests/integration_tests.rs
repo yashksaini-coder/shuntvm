@@ -83,3 +83,13 @@ fn errors_are_typed_and_non_panicking() {
         Err(ShuntError::UndefinedValue(_))
     ));
 }
+
+#[test]
+fn chained_assignment_sets_every_name_and_never_overflows() -> Result<(), ShuntError> {
+    let mut engine = Engine::new();
+    assert_eq!(engine.eval("a = b = 2 + 3"), Ok(5.0));
+    assert_eq!(engine.eval("a * b"), Ok(25.0));
+    let long_chain = "x = ".repeat(200_000) + "1";
+    assert!((engine.eval(&long_chain)? - 1.0).abs() < f64::EPSILON);
+    Ok(())
+}

@@ -52,21 +52,25 @@ impl Engine {
     /// division by zero, domain violations, invalid integer operands, or an
     /// attempt to assign to a built-in constant.
     pub fn eval_tokens(&mut self, tokens: &[Token]) -> Result<f64, ShuntError> {
-        if let [Token::Identifier(name), Token::Assign, rest @ ..] = tokens {
+        // Peel `a = b = ...` in a loop: recursing per name would let a long chain overflow the stack.
+        let mut names = Vec::new();
+        let mut expr = tokens;
+        while let [Token::Identifier(name), Token::Assign, rest @ ..] = expr {
             if CONSTANTS.iter().any(|(constant, _)| constant == name) {
                 return Err(ShuntError::ConstantAssignment(name.clone()));
             }
             if rest.is_empty() {
                 return Err(ShuntError::EmptyExpression);
             }
-            let value = self.eval_tokens(rest)?;
-            self.vars.insert(name.clone(), value);
-            self.vars.insert(String::from("ans"), value);
-            return Ok(value);
+            names.push(name);
+            expr = rest;
         }
 
-        let rpn = parse(tokens)?;
+        let rpn = parse(expr)?;
         let value = self.eval_rpn(&rpn)?;
+        for name in names {
+            self.vars.insert(name.clone(), value);
+        }
         self.vars.insert(String::from("ans"), value);
         Ok(value)
     }
