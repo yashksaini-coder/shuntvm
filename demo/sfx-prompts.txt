@@ -1,8 +1,0 @@
-key-enter: One firm press of a mechanical keyboard Enter key, close, dry, no reverb
-part-drop: A small metal part coming loose and dropping onto a wooden desk, one hit, dry
-stamp: A single heavy rubber stamp hitting paper on a wooden desk, close, dry, no reverb
-soft-thud: A soft, low, muted thud, like a closed book set down on a table, short
-tile-settle: Five small wooden tiles clicking into place in quick succession, dry
-rail-clunk: A railway wagon coupling, one short metallic clunk, distant and soft
-tile-slide: A wooden tile sliding along a smooth track and stopping, short, dry
-big-hit: One deep cinematic impact with a warm low end and a short tail, not harsh
