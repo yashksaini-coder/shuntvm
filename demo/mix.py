@@ -1,10 +1,10 @@
 """Mixes voiceover, sound effects and optional music onto the silent cuts.
 
-usage: python3 mix.py [--music FILE] [--music-start SECONDS] [--name NAME]
+usage: python3 mix.py [--music FILE]
   audio/voiceover.mp3   the full read; timeline.json "cuts" are [start, end, film time] per phrase
   audio/sfx/NAME.mp3    one file per sound named in sfx-cues.json
 Missing files are reported and skipped, so a partial mix still previews.
-Writes out/NAME-captioned.mp4 and out/NAME-clean.mp4 (NAME defaults to final) at -14 LUFS.
+Writes out/final-captioned.mp4 and out/final-clean.mp4 at -14 LUFS.
 """
 
 import argparse
@@ -16,10 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 args = argparse.ArgumentParser()
 args.add_argument("--music", type=Path)
-args.add_argument("--music-start", type=float, default=0, help="where in the track the film begins")
-args.add_argument("--name", default="final")
-opts = args.parse_args()
-music = opts.music
+music = args.parse_args().music
 tl = json.loads((HERE / "timeline.json").read_text())
 cues = json.loads((HERE / "sfx-cues.json").read_text())["cues"]
 length = tl["duration"]
@@ -104,16 +101,11 @@ stems = bus(effects, "fx")
 speech = bus(voice, "vo")
 if music:
     n = len(inputs) // 2
-    inputs.extend(["-i", music])
-    # -11 dB sits well under the read; the 2.8 kHz dip leaves room for consonants.
-    bed = (
-        f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,"
-        f"atrim={opts.music_start}:{opts.music_start + length},asetpts=PTS-STARTPTS,volume=-11dB,"
-        f"equalizer=f=2800:t=q:w=1:g=-4,afade=t=in:d=0.4,afade=t=out:st={length - 2}:d=2"
-    )
+    inputs.extend(["-stream_loop", "-1", "-i", music])
+    bed = f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=duration={length},volume=-16dB,afade=t=out:st={length - 2.5}:d=2.5"
     if speech:  # the bed ducks whenever the narrator speaks
         chains.append("[vo]asplit[vox][key]")
-        chains.append(f"{bed}[bed];[bed][key]sidechaincompress=threshold=0.03:ratio=3:attack=60:release=700[bgm]")
+        chains.append(f"{bed}[bed];[bed][key]sidechaincompress=threshold=0.03:ratio=6:attack=40:release=500[bgm]")
         speech = ["[vox]"]
     else:
         chains.append(f"{bed}[bgm]")
@@ -121,7 +113,7 @@ if music:
 stems += speech
 chains.append(f"{''.join(stems)}amix=inputs={len(stems)}:normalize=0,atrim=duration={length}[mix]")
 
-raw, final = HERE / f"out/{opts.name}-raw.wav", HERE / f"out/{opts.name}.wav"
+raw, final = HERE / "out/mix-raw.wav", HERE / "out/mix.wav"
 ffmpeg(*inputs, "-filter_complex", ";".join(chains), "-map", "[mix]", "-c:a", "pcm_f32le", raw)
 target = "loudnorm=I=-14:TP=-1:LRA=11"
 stats = json.loads(re.findall(r"\{[^{}]*\}", ffmpeg("-i", raw, "-af", f"{target}:print_format=json", "-f", "null", "-"))[-1])
@@ -129,5 +121,5 @@ measured = ":".join(f"measured_{k}={stats['input_' + v]}" for k, v in (("I", "i"
 ffmpeg("-i", raw, "-af", f"{target}:{measured}:offset={stats['target_offset']}", "-ar", 48000, final)
 for cut in ("captioned", "clean"):
     ffmpeg("-i", HERE / f"out/{cut}.mp4", "-i", final, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-           "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", HERE / f"out/{opts.name}-{cut}.mp4")
-    print(f"{opts.name}-{cut}.mp4 {seconds(HERE / f'out/{opts.name}-{cut}.mp4'):.2f}s")
+           "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", HERE / f"out/final-{cut}.mp4")
+    print(f"final-{cut}.mp4 {seconds(HERE / f'out/final-{cut}.mp4'):.2f}s")
