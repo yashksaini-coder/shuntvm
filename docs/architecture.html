@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Source of images/architecture.png. Rebuild:
+     chromium --headless --hide-scrollbars --force-device-scale-factor=1.5 --window-size=1600,1500 \
+       --screenshot=docs/images/architecture.png docs/architecture.html -->
+<meta charset="utf-8">
+<style>
+  :root { --bg:#12100E; --panel:#1E1A16; --line:#4A4138; --text:#F3EBDD; --muted:#B0A494;
+          --ident:#6FC3B2; --number:#F2B84B; --op:#F0784A; --error:#F0686B; }
+  * { box-sizing:border-box; margin:0 }
+  body { width:1600px; height:1500px; padding:56px 64px; background:var(--bg); color:var(--text);
+         font:30px/1.35 "JetBrainsMono Nerd Font","JetBrains Mono",monospace; }
+  .grid { display:grid; grid-template-columns:960px 60px 1fr; }
+  .data { grid-column:1; height:128px; display:flex; align-items:center; gap:14px; }
+  .data .label { width:260px; color:var(--muted); font-size:28px; }
+  .chip { height:76px; min-width:76px; padding:0 20px; display:grid; place-items:center; font-size:38px; font-weight:700;
+          border:3px solid; border-radius:10px }
+  .ident { color:var(--ident); background:#20302b } .number { color:var(--number); background:#34290f }
+  .op { color:var(--op); background:#38200f } .raw { color:var(--text); border-color:var(--line); background:var(--panel) }
+  .answer { color:#12100E; background:var(--number); border-color:var(--number) }
+  .down { grid-column:1; height:52px; padding-left:298px }
+  .down svg, .side svg { display:block }
+  .stage { grid-column:1; height:186px; padding:26px 32px; background:var(--panel); border:3px solid var(--line); border-radius:14px }
+  .stage h2 { font-size:38px; line-height:1.2; display:flex; justify-content:space-between; align-items:baseline }
+  .stage h2 span { font-size:28px; font-weight:400; color:var(--muted) }
+  .stage p { margin-top:12px; font-size:28px }
+  .side { grid-column:2; align-self:center }
+  .errs { grid-column:3; padding-left:16px; align-self:center; color:var(--error); font-size:28px; line-height:1.4 }
+  .errs small { color:var(--muted); font-size:28px }
+</style>
+<body><div class="grid" id="g"></div>
+<script>
+const chip = (t, k) => `<div class="chip ${k}">${t}</div>`;
+const data = (label, chips) => `<div class="data"><div class="label">${label}</div>${chips}</div>`;
+const down = `<div class="down"><svg width="40" height="52"><path d="M20 0V40M8 30L20 46L32 30" fill="none" stroke="#B0A494" stroke-width="4"/></svg></div>`;
+const side = `<div class="side"><svg width="60" height="40"><path d="M4 20H50M40 8L54 20L40 32" fill="none" stroke="#F0686B" stroke-width="4"/></svg></div>`;
+const stage = (name, file, l1, l2, errs) =>
+  `<div class="stage"><h2>${name}<span>${file}</span></h2><p>${l1}<br>${l2}</p></div>${side}<div class="errs">${errs.join('<br>')}</div>`;
+const pi = chip('pi','ident'), r = chip('r','ident'), two = chip('2','number'), mul = chip('*','op'), pow = chip('^','op');
+g.innerHTML = [
+  data('Text', chip('pi * r ^ 2','raw')),
+  `<div class="errs"><small>On failure, a typed</small><br><b>ShuntError</b></div>`, down,
+  stage('Lexer','src/lexer.rs','Splits text into tokens.','Tells minus from negation.',['InvalidToken','MalformedNumber','EmptyExpression']), down,
+  data('Tokens', pi+mul+r+pow+two), down,
+  stage('Shunting yard','src/parser.rs','Holds operators on a stack so the','tightest-binding ones come out first.',['MismatchedParenthesis','InvalidToken']), down,
+  data('Postfix', pi+r+two+pow+mul), down,
+  stage('Stack machine','src/vm.rs','Pushes values, applies operators.','Remembers variables, here r = 5.',['DivisionByZero','UndefinedValue','StackUnderflow','<small>and 6 more</small>']), down,
+  data('Result', chip('78.53981633974483','answer')),
+].join('');
+</script>
