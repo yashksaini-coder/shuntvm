@@ -7,33 +7,23 @@
 
 Built with strict compile-time lint enforcement (`#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]`), `shuntvm` guarantees that arbitrary or malformed user input never causes a runtime panic—every lexical, syntactic, and mathematical fault is surfaced as a strongly-typed `ShuntError`.
 
+![A shuntvm session: two bad expressions each get a clear error, then 5 + 2 * 3 returns 11](docs/images/repl.gif)
+
 ---
 
 ## Architecture Pipeline
 
-```text
-Raw Input (&str)
-   │
-   ▼  [Stage 1: Lexer (src/lexer.rs)]
-   │  • Peekable character stream scanner
-   │  • Multi-base literal parsing (Decimal, 0x Hex, 0b Binary)
-   │  • Context-sensitive unary negation disambiguation
-   │
-Infix Token Stream (Vec<Token>)
-   │
-   ▼  [Stage 2: Shunting-Yard Compiler (src/parser.rs)]
-   │  • Operator precedence & associativity resolution
-   │  • Function call & parenthesis validation via operator stack
-   │
-Postfix / RPN Bytecode (Vec<Token>)
-   │
-   ▼  [Stage 3: Stack Virtual Machine (src/vm.rs)]
-   │  • Operand evaluation stack (Vec<f64>)
-   │  • Strict integer guards for bitwise & factorial operations
-   │  • Stateful session register memory (HashMap<String, f64>)
-   │
-Result<f64, ShuntError>
-```
+Every expression goes through three stages. Each one either passes its result on or stops with a typed `ShuntError`.
+
+![Pipeline diagram. The text "pi * r ^ 2" goes through the lexer to become the tokens pi, *, r, ^, 2. The shunting yard reorders them into postfix: pi, r, 2, ^, *. The stack machine, with r = 5, returns 78.53981633974483. Each stage can instead return a ShuntError.](docs/images/architecture.png)
+
+1. **Lexer** ([`src/lexer.rs`](src/lexer.rs)): reads decimal, hexadecimal and binary numbers, names and operators, and decides whether each `-` is a subtraction or a negation.
+2. **Shunting yard** ([`src/parser.rs`](src/parser.rs)): uses Dijkstra's algorithm to turn the tokens into postfix order, so precedence and parentheses are settled before anything runs.
+3. **Stack machine** ([`src/vm.rs`](src/vm.rs)): evaluates the postfix tokens on a stack of `f64` values and keeps variables, constants and `ans` between expressions.
+
+Here is the second stage at work. Numbers and names roll straight through, while operators wait on the stack:
+
+![Animation of the shunting yard: pi, r and 2 move straight to the output while * and ^ wait on the operator stack, then ^ leaves first because it has higher precedence](docs/images/shunting-yard.gif)
 
 ---
 
