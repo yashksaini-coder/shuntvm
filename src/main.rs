@@ -17,12 +17,17 @@ fn main() {
     let mut stdout = io::stdout();
     let interactive = stdin.is_terminal();
 
-    println!("shuntvm v0.1.0 — Type 'exit' or 'quit' to leave.");
+    // Not `println!`: it panics when the output is closed or full.
+    let _ = writeln!(
+        stdout,
+        "shuntvm v{} — Type 'exit' or 'quit' to leave.",
+        env!("CARGO_PKG_VERSION")
+    );
     prompt(&mut stdout, interactive);
 
     for line in stdin.lock().lines() {
         let Ok(raw) = line else {
-            eprintln!("Error: failed reading stdin");
+            let _ = writeln!(io::stderr(), "Error: failed reading stdin");
             break;
         };
         let trimmed = raw.trim();
