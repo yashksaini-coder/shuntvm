@@ -62,12 +62,11 @@ Operators are listed from highest to lowest precedence:
 
 ### Interactive REPL CLI
 
-Clone the repository and launch the interactive virtual machine shell:
+Install shuntvm and start the interactive shell:
 
 ```bash
-git clone https://github.com/yashksaini-coder/shuntvm.git
-cd shuntvm
-cargo run --release
+cargo install shuntvm
+shuntvm
 ```
 
 Example session:
@@ -88,11 +87,10 @@ Error: division by zero
 
 ### Library Usage
 
-`shuntvm` can be embedded directly as a library crate to evaluate expressions inside your own Rust applications. Add it as a Git dependency:
+`shuntvm` can be embedded directly as a library crate to evaluate expressions inside your own Rust applications. Add it to your project:
 
-```toml
-[dependencies]
-shuntvm = { git = "https://github.com/yashksaini-coder/shuntvm" }
+```bash
+cargo add shuntvm
 ```
 
 Then create an `Engine` and evaluate expressions:
