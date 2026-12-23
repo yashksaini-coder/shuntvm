@@ -1,6 +1,6 @@
 [package]
 name = "shuntvm"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "A zero-panic Shunting-Yard expression compiler and RPN stack virtual machine."
 license = "MIT OR Apache-2.0"
