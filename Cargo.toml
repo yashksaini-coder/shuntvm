@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2021"
 description = "A zero-panic Shunting-Yard expression compiler and RPN stack virtual machine."
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/yashksaini-coder/shuntvm"
+exclude = ["/demo", "/docs"]
 keywords = ["shunting-yard", "rpn", "stack-vm", "parser", "calculator"]
 categories = ["command-line-utilities", "compilers", "mathematics", "parsing"]
 
