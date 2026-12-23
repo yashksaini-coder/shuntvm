@@ -1,6 +1,9 @@
-out/
-node_modules/
-.venv/
-media/
-__pycache__/
+# Finished films, attached to GitHub releases instead of committed
+dist/
+# Recorded narration and render intermediates
 audio/
+out/
+media/
+.venv/
+node_modules/
+__pycache__/
