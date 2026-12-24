@@ -1,9 +1,0 @@
-# Finished films, kept out of git because of their size
-dist/
-# Recorded narration and render intermediates
-audio/
-out/
-media/
-.venv/
-node_modules/
-__pycache__/
