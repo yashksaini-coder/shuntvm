@@ -1,4 +1,4 @@
-# shuntvm
+# ![shuntvm](docs/images/logo.svg)
 
 [![crates.io](https://img.shields.io/crates/v/shuntvm.svg)](https://crates.io/crates/shuntvm)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](#license)
