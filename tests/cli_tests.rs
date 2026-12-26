@@ -53,6 +53,9 @@ fn track_ends_with_the_result() -> io::Result<()> {
 fn track_leaves_variables_and_ans_alone() -> io::Result<()> {
     let lines = session("r = 5\n:track r = 7\nr\n:track 1 + 1\nans\n")?;
     assert!(lines.iter().any(|line| line == "7"));
+    assert!(lines
+        .iter()
+        .any(|line| line.starts_with("Only shown, not saved.")));
     assert_eq!(lines.iter().filter(|line| *line == "5").count(), 3);
     Ok(())
 }

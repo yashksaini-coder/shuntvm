@@ -1,7 +1,8 @@
 //! Draws canvases on the terminal, over each other, without leaving the normal screen.
 
 use std::env;
-use std::io::{self, Write};
+use std::fs::File;
+use std::io::{self, Read, Write};
 use std::process::{Command, Stdio};
 
 use super::canvas::{Canvas, Color, Style};
@@ -25,6 +26,37 @@ fn parse_size(text: &str) -> Option<(usize, usize)> {
     let (rows, columns) = text.trim().split_once(' ')?;
     let size = (columns.parse().ok()?, rows.parse().ok()?);
     (size.0 > 0 && size.1 > 0).then_some(size)
+}
+
+/// Throws away anything typed since the last line was read. Nothing happens if that isn't possible.
+///
+/// Keys typed during the animation are wiped from the screen, so keeping them would slip invisible
+/// text into the next expression.
+pub fn discard_input() {
+    let stty = |settings: &str| {
+        let output = Command::new("stty")
+            .args(settings.split(' '))
+            .stdin(Stdio::inherit())
+            .output()
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    };
+    if !cfg!(unix) {
+        return;
+    }
+    // Not `io::stdin()`: the prompt loop holds its lock.
+    let (Some(saved), Ok(mut keys)) = (stty("-g"), File::open("/dev/tty")) else {
+        return;
+    };
+    // Makes reads return at once, even without a finished line.
+    if stty("-icanon min 0 time 0").is_some() {
+        let mut typed = [0; 1024];
+        while keys.read(&mut typed).is_ok_and(|count| count > 0) {}
+    }
+    stty(&saved);
 }
 
 /// Whether the terminal says it can show 24-bit colour.

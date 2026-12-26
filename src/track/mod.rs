@@ -8,9 +8,13 @@ mod term;
 use std::env;
 use std::io::{self, IsTerminal, Write};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use shuntvm::{Engine, Step, Trace};
+
+/// A frame this late means the program was paused with Ctrl+Z. The shell has written over the
+/// drawing since, so it starts again on fresh rows.
+const PAUSED: Duration = Duration::from_millis(500);
 
 /// Shows how `source` is evaluated, then its result. Variables are left unchanged.
 /// Where an animation is possible it plays at `speed`, otherwise the steps are shown as a table.
@@ -28,7 +32,16 @@ pub fn run(out: &mut dyn Write, engine: &Engine, source: &str, speed: f64) -> io
             writeln!(out)?;
         }
     }
-    super::write_result(out, trace.result)
+    let assigned =
+        trace.result.is_ok() && (trace.steps.iter()).any(|step| matches!(step, Step::SetAside(_)));
+    super::write_result(out, trace.result)?;
+    if assigned {
+        writeln!(
+            out,
+            "Only shown, not saved. To save it, enter it without :track."
+        )?;
+    }
+    Ok(())
 }
 
 /// Whether the environment lets us use colours and move the cursor.
@@ -60,14 +73,18 @@ fn animate(out: &mut dyn Write, source: &str, trace: &Trace, speed: f64) -> io::
 
     let mut painter = term::Painter::new(out, width, height)?;
     let mut due = Instant::now();
-    scene::play(source, trace, &mut |canvas, hold| {
+    let played = scene::play(source, trace, &mut |canvas, hold| {
+        if due.elapsed() > PAUSED {
+            painter = term::Painter::new(out, width, height)?;
+        }
         painter.draw(out, canvas)?;
         due += hold.div_f64(speed);
         let now = Instant::now();
         thread::sleep(due.saturating_duration_since(now));
-        // When running late, for example after Ctrl+Z, carry on from here instead of rushing.
+        // When running late, carry on from here instead of rushing.
         due = due.max(now);
         Ok(())
-    })?;
-    Ok(true)
+    });
+    term::discard_input();
+    played.map(|()| true)
 }
