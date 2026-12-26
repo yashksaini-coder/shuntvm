@@ -506,3 +506,258 @@ fn shorten(name: &str) -> Cow<'_, str> {
     let start: String = name.chars().take(MAX_LABEL - 1).collect();
     Cow::Owned(start + "…")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shuntvm::Engine;
+
+    fn show(source: &str, color: bool) -> String {
+        let mut out = Vec::new();
+        assert!(write(&mut out, &Engine::new().trace(source), color).is_ok());
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    fn strip(text: &str) -> String {
+        let mut plain = String::new();
+        let mut parts = text.split("\x1b[");
+        plain.extend(parts.next());
+        plain.extend(
+            parts
+                .filter_map(|part| part.split_once('m'))
+                .map(|(_, rest)| rest),
+        );
+        plain
+    }
+
+    /// Asserts that some line of the output is `line`, whatever the column widths.
+    fn has(source: &str, line: &str) {
+        let words = |line: &str| line.split_whitespace().collect::<Vec<_>>().join(" ");
+        let shown = show(source, false);
+        assert!(
+            shown.lines().any(|shown| words(shown) == line),
+            "no `{line}` in:\n{shown}"
+        );
+    }
+
+    #[test]
+    fn shows_why_minus_five_squared_is_positive() {
+        let expected = "\
+SHUNTING YARD
+ read   siding     output       why
+ neg    neg                     siding empty: neg waits
+ 5      neg        5            number: straight through
+ ^      ^          5 neg        neg (8) is tighter than ^ (7): neg leaves, ^ waits
+ 2      ^          5 neg 2      number: straight through
+ end               5 neg 2 ^    line ends: siding empties from the top
+
+STACK MACHINE
+ run    stack
+ 5      5
+ neg    -5
+ 2      -5  2
+ ^      25
+";
+        assert_eq!(show("-5 ^ 2", false), expected);
+    }
+
+    #[test]
+    fn shows_an_assignment_with_a_function_and_a_group() {
+        let expected = "\
+set aside for now: r =
+
+SHUNTING YARD
+ read   siding          output                    why
+ 5                      5                         number: straight through
+ +      +               5                         siding empty: + waits
+ neg    + neg           5                         neg (8) is tighter than + (5): waits on top
+ 2      + neg           5 2                       number: straight through
+ *      + *             5 2 neg                   neg (8) is tighter than * (6): neg leaves, * waits
+ sin    + * sin         5 2 neg                   function: waits
+ (      + * sin (       5 2 neg                   opens a group
+ pi     + * sin (       5 2 neg pi                name: straight through
+ /      + * sin ( /     5 2 neg pi                first in the group: waits
+ 2      + * sin ( /     5 2 neg pi 2              number: straight through
+ )      + *             5 2 neg pi 2 / sin        closes the group: / leaves, then sin
+ end                    5 2 neg pi 2 / sin * +    line ends: siding empties from the top
+
+STACK MACHINE
+ run    stack
+ 5      5
+ 2      5  2
+ neg    5  -2
+ pi     5  -2  3.1416
+ 2      5  -2  3.1416  2
+ /      5  -2  1.5708
+ sin    5  -2  1
+ *      5  -2
+ +      3
+";
+        assert_eq!(show("r = 5 + -2 * sin(pi / 2)", false), expected);
+    }
+
+    #[test]
+    fn shows_what_failed() {
+        let expected = "\
+SHUNTING YARD
+ read   siding     output        why
+ 10                10            number: straight through
+ /      /          10            siding empty: / waits
+ (      / (        10            opens a group
+ 4      / (        10 4          number: straight through
+ -      / ( -      10 4          first in the group: waits
+ 4      / ( -      10 4 4        number: straight through
+ )      /          10 4 4 -      closes the group: - leaves
+ end               10 4 4 - /    line ends: siding empties from the top
+
+STACK MACHINE
+ run    stack
+ 10     10
+ 4      10  4
+ 4      10  4  4
+ -      10  0
+ /      ✗ 10 / 0
+";
+        assert_eq!(show("10 / (4 - 4)", false), expected);
+    }
+
+    #[test]
+    fn explains_every_way_an_operator_can_wait() {
+        has(
+            "1 - 2 + 3",
+            "+ + 1 2 - equal precedence (5), left to right: - leaves, + waits",
+        );
+        has(
+            "2 ^ 3 ^ 2",
+            "^ ^ ^ 2 3 equal precedence (7), right to left: the later ^ waits on top",
+        );
+        has(
+            "sin 1 + 2",
+            "+ + 1 sin functions go first: sin leaves, + waits",
+        );
+        has("2 * sin 1 + 3", "+ + 2 1 sin * functions go first, * (6) is tighter than + (5): sin then * leave, + waits");
+        has(
+            "1 + 2 * 3 - 4",
+            "- - 1 2 3 * + operators at least as tight as - (5) go first: * then + leave, - waits",
+        );
+        has(
+            "2 * -3 + 4",
+            "+ + 2 3 neg * operators tighter than + (5) go first: neg then * leave, + waits",
+        );
+        has(
+            "----5 * 2",
+            "* * 5 neg neg neg neg operators tighter than * (6) go first: 4 tokens leave, * waits",
+        );
+    }
+
+    #[test]
+    fn gives_each_closing_bracket_its_own_releases() {
+        has("(1 + (2))", ") ( + 1 2 closes the group");
+        has("(1 + (2))", ") 1 2 + closes the group: + leaves");
+        has("sin((1))", ") 1 sin closes the group: sin leaves");
+        has("(1)", "end 1 line ends: nothing is waiting");
+    }
+
+    #[test]
+    fn writes_nothing_if_the_parser_never_ran() {
+        for source in ["", "1 + @", ") @", "1.2.3", "pi = 3", "a ="] {
+            assert_eq!(show(source, false), "", "{source}");
+        }
+        assert_eq!(show("a = pi = 3", false), "set aside for now: a =\n");
+    }
+
+    #[test]
+    fn stops_where_the_parser_stopped() {
+        for (source, line) in [
+            (")", ") ✗ there is no ( to close"),
+            (
+                "1 + 2) * 3",
+                ") 1 2 + ✗ + leaves, but there is no ( to close",
+            ),
+            (
+                "2 * (1 + 3",
+                "end * ( 2 1 3 + ✗ line ends, but a ( is still open",
+            ),
+            ("1 + = 2", "= + 1 ✗ = only works after a name at the start"),
+        ] {
+            has(source, line);
+            let shown = show(source, false);
+            assert!(shown.lines().last().is_some_and(|last| last.contains('✗')));
+            assert!(!shown.contains("STACK"), "{shown}");
+        }
+    }
+
+    #[test]
+    fn stops_where_the_vm_stopped() {
+        for (source, last) in [
+            ("1 + x", " x      ✗ has no value"),
+            ("1 +", " +      ✗ too few values on the stack"),
+            ("1 2", " 2      1  2"),
+            ("sqrt(-4)", " sqrt    ✗ sqrt(-4)"),
+            ("(-8) ^ 0.5", " ^      ✗ (-8) ^ 0.5"),
+            ("1 << 64", " <<     ✗ 1 << 64"),
+        ] {
+            assert_eq!(show(source, false).lines().last(), Some(last), "{source}");
+        }
+        assert!(!show("()", false).contains("STACK"));
+    }
+
+    #[test]
+    fn rounds_values_without_hiding_it() {
+        for (value, text) in [
+            (0.0, "0"),
+            (0.3, "0.3"),
+            (0.1 + 0.2, "0.3000"),
+            (2.000_001, "2.0000"),
+            (-1.0 / 3.0, "-0.3333"),
+            (0.0001, "0.0001"),
+            (0.000_123_456, "1.2346e-4"),
+            (1e-300, "1e-300"),
+            (123_456_789.0, "123456789"),
+            (1.5e20, "1.5e20"),
+            (f64::MAX, "1.7977e308"),
+        ] {
+            assert_eq!(number(value), text);
+        }
+        has("1.23456789", "1.23456789 1.2346");
+    }
+
+    #[test]
+    fn color_only_adds_codes_and_no_line_ends_in_a_space() {
+        for source in [
+            "r = 5 + -2 * sin(pi / 2)",
+            "10 / (4 - 4)",
+            "(1",
+            "1 + 2)",
+            "x",
+        ] {
+            let plain = show(source, false);
+            let colored = show(source, true);
+            assert!(!plain.contains('\x1b'));
+            assert!(colored.contains('\x1b'));
+            assert_eq!(strip(&colored), plain);
+            assert!(plain.lines().all(|line| !line.ends_with(' ')), "{plain}");
+        }
+    }
+
+    #[test]
+    fn keeps_long_expressions_narrow() {
+        let name = "x".repeat(50_000);
+        for source in [
+            "1 + ".repeat(50_000) + "1",
+            "(".repeat(50_000) + "1",
+            "2 ^ ".repeat(50_000) + "1",
+            "-".repeat(50_000) + "1 + 1",
+            "a = ".repeat(50_000) + "1",
+            format!("{name} = {name}"),
+        ] {
+            let shown = show(&source, false);
+            let widest = shown.lines().map(|line| line.chars().count()).max();
+            assert!(widest.is_some_and(|width| width < 200), "{widest:?}");
+        }
+        has(
+            "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15",
+            "15 … 4 5 6 7 8 9 10 11 12 13 14 15 number: straight through",
+        );
+    }
+}
