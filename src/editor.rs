@@ -2,7 +2,7 @@
 
 use std::io::{self, BufRead, Write};
 
-use super::terminal::{read_key, Key, Terminal};
+use super::terminal::{self, read_key, Key, Terminal};
 
 /// Shown before the line being typed.
 pub const PROMPT: &str = "› ";
@@ -79,7 +79,8 @@ impl Line {
     }
 
     /// The codes that draw the line over itself, sliding it sideways if it is wider than `columns`.
-    // ponytail: a double-width character counts as one column, so a long line of them can wrap.
+    // ponytail: a double-width character counts as one column, so the end of a long line of them
+    // is cut off.
     fn draw(&self, columns: usize) -> String {
         let room = columns.saturating_sub(PROMPT.chars().count() + 1).max(1);
         let start = self.cursor.saturating_sub(room);
@@ -87,7 +88,8 @@ impl Line {
         let before = part(start, self.cursor - start);
         let after = part(self.cursor, room - (self.cursor - start));
         // Saves the cursor position (`7`) before the rest of the line, and goes back to it (`8`).
-        format!("\r{PROMPT}{before}\x1b7{after}\x1b[K\x1b8")
+        // Wrapping is off meanwhile (`?7l`), or a window made narrower would gain rows.
+        format!("\x1b[?7l\r{PROMPT}{before}\x1b7{after}\x1b[K\x1b8\x1b[?7h")
     }
 }
 
@@ -107,16 +109,15 @@ impl Editor {
     }
 
     /// The terminal the lines come from.
-    pub const fn terminal(&self) -> &Terminal {
-        &self.terminal
+    pub const fn terminal(&mut self) -> &mut Terminal {
+        &mut self.terminal
     }
 
     /// Shows the prompt and lets the user type until the line is finished.
-    pub fn read(&mut self, input: &mut dyn BufRead, out: &mut dyn Write) -> io::Result<Input> {
-        let columns = self.terminal.size().map_or(80, |(columns, _)| columns);
-        read_line(&mut self.history, columns, input, out, &mut || {
-            self.terminal.suspend();
-        })
+    pub fn read(&mut self, out: &mut dyn Write) -> io::Result<Input> {
+        let columns = terminal::size().map_or(80, |(columns, _)| columns);
+        let (keys, suspend) = self.terminal.keys();
+        read_line(&mut self.history, columns, keys, out, &mut || suspend())
     }
 }
 
@@ -264,9 +265,9 @@ mod tests {
     fn long_lines_slide_to_keep_the_cursor_in_view() {
         let mut line = Line::default();
         line.set("0123456789");
-        assert_eq!(line.draw(8), "\r› 56789\x1b7\x1b[K\x1b8");
+        assert_eq!(line.draw(8), "\x1b[?7l\r› 56789\x1b7\x1b[K\x1b8\x1b[?7h");
         line.edit(Key::Home);
-        assert_eq!(line.draw(8), "\r› \x1b701234\x1b[K\x1b8");
-        assert_eq!(line.draw(0), "\r› \x1b70\x1b[K\x1b8");
+        assert_eq!(line.draw(8), "\x1b[?7l\r› \x1b701234\x1b[K\x1b8\x1b[?7h");
+        assert_eq!(line.draw(0), "\x1b[?7l\r› \x1b70\x1b[K\x1b8\x1b[?7h");
     }
 }

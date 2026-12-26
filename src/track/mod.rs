@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use shuntvm::{Engine, Step, Trace};
 
-use super::terminal::{Terminal, Watch};
+use super::terminal::{self, Terminal, Watch};
 
 const HINT: &str = "Press any key to skip";
 
@@ -20,7 +20,7 @@ const HINT: &str = "Press any key to skip";
 /// Where an animation is possible it plays at `speed`, otherwise the steps are shown as a table.
 pub fn run(
     out: &mut dyn Write,
-    terminal: Option<&Terminal>,
+    terminal: Option<&mut Terminal>,
     engine: &Engine,
     source: &str,
     speed: f64,
@@ -63,7 +63,7 @@ fn allows_escape_codes() -> bool {
 /// Plays the animation. Returns `false` if it can't be shown on this terminal.
 fn animate(
     out: &mut dyn Write,
-    terminal: &Terminal,
+    terminal: &mut Terminal,
     source: &str,
     trace: &Trace,
     speed: f64,
@@ -71,7 +71,7 @@ fn animate(
     let Some((width, height)) = scene::size(source, trace) else {
         return Ok(false);
     };
-    let Some((columns, rows)) = terminal.size() else {
+    let Some((columns, rows)) = terminal::size() else {
         return Ok(false);
     };
     if columns <= width || rows <= height {
@@ -112,7 +112,7 @@ fn animate(
 }
 
 /// Sleeps until `due`, or calls `skip` as soon as a key is pressed.
-fn wait_until(due: Instant, keys: &mut Watch, skip: &mut dyn FnMut()) {
+fn wait_until(due: Instant, keys: &mut Watch<'_>, skip: &mut dyn FnMut()) {
     const PATIENCE: Duration = Duration::from_millis(50);
     loop {
         let left = due.saturating_duration_since(Instant::now());

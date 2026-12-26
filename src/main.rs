@@ -22,7 +22,7 @@ fn write_result(out: &mut dyn Write, result: Result<f64, ShuntError>) -> io::Res
 /// Runs a `:` command, given without the colon.
 fn run_command(
     out: &mut dyn Write,
-    terminal: Option<&Terminal>,
+    terminal: Option<&mut Terminal>,
     engine: &Engine,
     speed: &mut f64,
     command: &str,
@@ -91,7 +91,7 @@ fn main() {
 
     loop {
         let input = match &mut editor {
-            Some(editor) => editor.read(&mut io::stdin().lock(), &mut stdout),
+            Some(editor) => editor.read(&mut stdout),
             None => read_plain(&mut io::stdin().lock(), &mut stdout, interactive),
         };
         let line = match input {
@@ -109,7 +109,7 @@ fn main() {
         }
 
         let _ = if let Some(command) = trimmed.strip_prefix(':') {
-            let terminal = editor.as_ref().map(Editor::terminal);
+            let terminal = editor.as_mut().map(Editor::terminal);
             run_command(&mut stdout, terminal, &engine, &mut speed, command)
         } else if trimmed.is_empty() {
             Ok(())

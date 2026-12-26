@@ -1,14 +1,15 @@
 //! Reads the keyboard key by key instead of line by line.
 
 use std::fs::File;
-use std::io::{self, Read};
-use std::process::{self, Command, Stdio};
+use std::io::{self, BufRead, BufReader};
+use std::process::{Command, Stdio};
 
 /// The terminal on stdin, sending every key as it is pressed and not echoing it.
 /// Dropping this puts the terminal back as it was.
 pub struct Terminal {
     /// The settings to go back to, as `stty` wrote them.
     saved: String,
+    keys: BufReader<File>,
 }
 
 impl Terminal {
@@ -16,44 +17,28 @@ impl Terminal {
     pub fn new() -> Option<Self> {
         let terminal = Self {
             saved: stty(&["-g"])?,
+            keys: BufReader::new(stdin_file()?),
         };
         take_over()?;
         Some(terminal)
     }
 
-    /// The window size, as `(columns, rows)`, or `None` if it isn't known.
-    #[allow(clippy::unused_self)] // Only makes sense while there is a terminal.
-    pub fn size(&self) -> Option<(usize, usize)> {
-        parse_size(&stty(&["size"])?)
+    /// The keys, and a way to pause the program while they are being read.
+    pub fn keys(&mut self) -> (&mut dyn BufRead, impl Fn() + '_) {
+        let saved = &self.saved;
+        (&mut self.keys, move || suspend(saved))
     }
 
-    /// Hands the terminal back and pauses the program, as Ctrl+Z normally does.
-    /// Returns when the shell resumes it.
-    pub fn suspend(&self) {
-        stty(&[&self.saved]);
-        // std can't send signals.
-        let _ = Command::new("kill")
-            .args(["-TSTP", &process::id().to_string()])
-            .status();
-        take_over();
-    }
-
-    /// Starts noticing keys without waiting for them. `None` if that isn't possible.
-    #[allow(clippy::unused_self)] // Only works once the terminal is taken over.
-    pub fn watch(&self) -> Option<Watch> {
-        // Not `io::stdin()`: it may hold lines that were pasted along with this one.
-        let keys = File::open("/dev/tty").ok()?;
+    /// Starts noticing keys without waiting for them. `None` if that isn't possible, or if more
+    /// input is already waiting, such as the rest of a paste.
+    pub fn watch(&mut self) -> Option<Watch<'_>> {
         stty(&["min", "0"])?;
-        Some(Watch { keys })
+        let watch = Watch {
+            keys: &mut self.keys,
+        };
+        let waiting = watch.keys.fill_buf().is_ok_and(|keys| !keys.is_empty());
+        (!waiting).then_some(watch)
     }
-}
-
-/// Makes the terminal send every key at once. Ctrl+C and Ctrl+Z become ordinary keys (`-isig`), so
-/// they can't end the program before the terminal is put back.
-fn take_over() -> Option<String> {
-    stty(&[
-        "-icanon", "-echo", "-isig", "-iexten", "min", "1", "time", "0",
-    ])
 }
 
 impl Drop for Terminal {
@@ -62,26 +47,65 @@ impl Drop for Terminal {
     }
 }
 
-/// Notices key presses. Dropping this makes reads wait for a key again.
-pub struct Watch {
-    keys: File,
+/// A second handle on stdin, which unlike `io::Stdin` can say what it has already read.
+#[cfg(unix)]
+fn stdin_file() -> Option<File> {
+    use std::os::fd::AsFd;
+    let stdin = io::stdin().as_fd().try_clone_to_owned().ok()?;
+    Some(File::from(stdin))
 }
 
-impl Watch {
-    /// Whether a key was pressed since the last call. The key itself is thrown away.
+#[cfg(not(unix))]
+const fn stdin_file() -> Option<File> {
+    None
+}
+
+/// Makes the terminal send every key at once. Ctrl+C and Ctrl+Z become ordinary keys (`-isig`), so
+/// they can't end the program before the terminal is put back. Ctrl+S must not freeze the output
+/// (`-ixon`), because Ctrl+C couldn't end that.
+fn take_over() -> Option<String> {
+    stty(&[
+        "-icanon", "-echo", "-isig", "-iexten", "-ixon", "min", "1", "time", "0",
+    ])
+}
+
+/// Hands the terminal back and pauses the program, as Ctrl+Z normally does.
+/// Returns when the shell resumes it.
+fn suspend(saved: &str) {
+    stty(&[saved]);
+    // std can't send signals. 0 is everything the shell started together, such as a script that
+    // is waiting for this program.
+    let _ = Command::new("kill").args(["-TSTP", "0"]).status();
+    take_over();
+}
+
+/// The window size, as `(columns, rows)`, or `None` if it isn't known.
+pub fn size() -> Option<(usize, usize)> {
+    parse_size(&stty(&["size"])?)
+}
+
+/// Notices key presses. Dropping this makes reads wait for a key again.
+pub struct Watch<'t> {
+    keys: &'t mut BufReader<File>,
+}
+
+impl Watch<'_> {
+    /// Whether a key was pressed. The key is thrown away, but a paste is kept for the prompt.
     pub fn key_pressed(&mut self) -> bool {
-        let mut pressed = false;
-        let mut keys = [0; 1024];
-        while self.keys.read(&mut keys).is_ok_and(|count| count > 0) {
-            pressed = true;
+        let Ok(keys) = self.keys.fill_buf() else {
+            return false;
+        };
+        let count = keys.len();
+        let paste = count > 1 && keys.contains(&b'\n');
+        if !paste {
+            self.keys.consume(count);
         }
-        pressed
+        count > 0
     }
 }
 
-impl Drop for Watch {
+impl Drop for Watch<'_> {
     fn drop(&mut self) {
-        self.key_pressed();
         stty(&["min", "1"]);
     }
 }
@@ -156,7 +180,7 @@ pub enum Key {
 }
 
 /// Waits for the next key. `None` means the input has ended.
-pub fn read_key(input: &mut dyn io::BufRead) -> io::Result<Option<Key>> {
+pub fn read_key(input: &mut dyn BufRead) -> io::Result<Option<Key>> {
     let Some(byte) = next_byte(input)? else {
         return Ok(None);
     };
@@ -184,7 +208,7 @@ pub fn read_key(input: &mut dyn io::BufRead) -> io::Result<Option<Key>> {
 }
 
 /// Reads the rest of a key that starts with the Escape code, such as an arrow.
-fn read_escape(input: &mut dyn io::BufRead) -> io::Result<Key> {
+fn read_escape(input: &mut dyn BufRead) -> io::Result<Key> {
     // Escape was pressed on its own if this isn't part of a code: leave it as the next key.
     let next = peek_byte(input)?;
     if !matches!(next, Some(b'[' | b'O' | b'b' | b'f' | 0x7f)) {
@@ -196,6 +220,12 @@ fn read_escape(input: &mut dyn io::BufRead) -> io::Result<Key> {
         Some(b'f') => return Ok(Key::WordRight),
         Some(0x7f) => return Ok(Key::CutWord),
         _ => {}
+    }
+    // The Linux console sends F1 to F5 as `[[A` to `[[E`.
+    if next == Some(b'[') && peek_byte(input)? == Some(b'[') {
+        input.consume(1);
+        next_byte(input)?;
+        return Ok(Key::Other);
     }
     let mut argument = String::new();
     let end = loop {
@@ -222,7 +252,7 @@ fn read_escape(input: &mut dyn io::BufRead) -> io::Result<Key> {
 }
 
 /// Reads the rest of the UTF-8 character that starts with `first`.
-fn read_char(input: &mut dyn io::BufRead, first: u8) -> io::Result<Key> {
+fn read_char(input: &mut dyn BufRead, first: u8) -> io::Result<Key> {
     let length = match first {
         0xc0..=0xdf => 2,
         0xe0..=0xef => 3,
@@ -231,10 +261,12 @@ fn read_char(input: &mut dyn io::BufRead, first: u8) -> io::Result<Key> {
     };
     let mut bytes = vec![first];
     while bytes.len() < length {
-        match next_byte(input)? {
-            Some(byte) => bytes.push(byte),
-            None => break,
-        }
+        // Anything else is the next key: a broken character must not swallow it.
+        let Some(byte @ 0x80..=0xbf) = peek_byte(input)? else {
+            break;
+        };
+        input.consume(1);
+        bytes.push(byte);
     }
     let character = std::str::from_utf8(&bytes)
         .ok()
@@ -243,7 +275,7 @@ fn read_char(input: &mut dyn io::BufRead, first: u8) -> io::Result<Key> {
     Ok(character.map_or(Key::Other, Key::Char))
 }
 
-fn next_byte(input: &mut dyn io::BufRead) -> io::Result<Option<u8>> {
+fn next_byte(input: &mut dyn BufRead) -> io::Result<Option<u8>> {
     let byte = peek_byte(input)?;
     if byte.is_some() {
         input.consume(1);
@@ -251,7 +283,7 @@ fn next_byte(input: &mut dyn io::BufRead) -> io::Result<Option<u8>> {
     Ok(byte)
 }
 
-fn peek_byte(input: &mut dyn io::BufRead) -> io::Result<Option<u8>> {
+fn peek_byte(input: &mut dyn BufRead) -> io::Result<Option<u8>> {
     loop {
         match input.fill_buf() {
             Ok(bytes) => return Ok(bytes.first().copied()),
@@ -286,7 +318,7 @@ mod tests {
             ("\x7f\x08", Key::Backspace),
             ("\x1b[3~", Key::Delete),
             ("\x17\x1b\x7f", Key::CutWord),
-            ("\x1b[5~\x1b[15~\x1b[200~\x00", Key::Other),
+            ("\x1b[[A\x1b[5~\x1b[15~\x1b[200~\x00", Key::Other),
             ("\u{e9}", Key::Char('\u{e9}')),
         ] {
             let mut input = keys.as_bytes();
@@ -303,6 +335,22 @@ mod tests {
         assert_eq!(read_key(&mut input)?, Some(Key::Other));
         assert_eq!(read_key(&mut input)?, Some(Key::Char('5')));
         assert_eq!(read_key(&mut input)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_broken_character_does_not_swallow_the_next_key() -> io::Result<()> {
+        for broken in [
+            &b"\xc3\n"[..],
+            b"\xe9\n",
+            b"\xf0\x9f\n",
+            b"\xff\n",
+            b"\x80\n",
+        ] {
+            let mut input = broken;
+            assert_eq!(read_key(&mut input)?, Some(Key::Other), "{broken:?}");
+            assert_eq!(read_key(&mut input)?, Some(Key::Enter), "{broken:?}");
+        }
         Ok(())
     }
 }
