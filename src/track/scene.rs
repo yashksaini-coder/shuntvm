@@ -39,6 +39,8 @@ const CAR_PADDING: usize = 2;
 const LONGEST_MESSAGE: usize = 64;
 /// More than any message adds around the token or name it mentions.
 const MESSAGE_AROUND_TOKEN: usize = 45;
+const PUSH_MESSAGE: &str = ": put it on the stack";
+const STOPS_HERE: &str = "It stops here, at ";
 const STAGES: [&str; 3] = ["text → tokens", "shunting yard", "stack machine"];
 const STAGE_BAR: usize = 47;
 const SET_ASIDE: &str = "set aside";
@@ -103,7 +105,9 @@ impl Layout {
             sum(&[junction, siding_width, 11]),
         ];
         let yard = yard.into_iter().max().unwrap_or(0);
-        let message = error.max(LONGEST_MESSAGE);
+        let message = error
+            .max(LONGEST_MESSAGE)
+            .max(sum(&[load.widest, MESSAGE_AROUND_TOKEN]));
         let width = [
             yard,
             STAGE_BAR,
@@ -111,7 +115,8 @@ impl Layout {
             sum(&[load.tokens, 4]),
             sum(&[message, 5]),
             sum(&[error, 23]),
-            sum(&[load.widest, MESSAGE_AROUND_TOKEN, 23]),
+            sum(&[load.widest, PUSH_MESSAGE.len(), 23]),
+            sum(&[load.sum, 23]),
             sum(&[load.names, BLOCK, 23]),
         ];
         let width = width.into_iter().max().unwrap_or(0);
@@ -152,6 +157,8 @@ struct Load {
     incoming: usize,
     output: usize,
     siding: usize,
+    /// Longest message that spells out an operation.
+    sum: usize,
     /// Most values on the stack at once.
     depth: usize,
 }
@@ -197,7 +204,12 @@ impl Load {
                     waiting = waiting.saturating_sub(held_width(&Token::LeftParen));
                 }
                 Step::Push { .. } => depth = sum(&[depth, 1]),
-                Step::Apply { operands, .. } => {
+                Step::Apply {
+                    operands, value, ..
+                } => {
+                    let values = operands.iter().chain(value).map(|v| number(*v).len());
+                    let around = STOPS_HERE.len() + " sqrt() = ".len();
+                    self.sum = self.sum.max(sum(&[values.sum(), around]));
                     depth = sum(&[depth.saturating_sub(operands.len()), 1]);
                 }
                 _ => {}
@@ -1024,7 +1036,7 @@ impl<'a> Scene<'a> {
         let Some(mut car) = self.output.pop_front() else {
             return Ok(());
         };
-        let text = format!("{}: put it on the stack", car.text);
+        let text = format!("{}{PUSH_MESSAGE}", car.text);
         self.say(car.color, text, "");
         if car.width > BLOCK {
             car.become_value(value);
@@ -1045,7 +1057,7 @@ impl<'a> Scene<'a> {
             return Ok(());
         };
         let name = car.text.clone();
-        let values: Vec<String> = operands.iter().copied().map(short).collect();
+        let values: Vec<String> = operands.iter().copied().map(number).collect();
         let sum = match (values.as_slice(), &car.token) {
             ([left, right], _) => format!("{left} {name} {right}"),
             ([only], Token::Op(_)) => format!("{name} {only}"),
@@ -1082,11 +1094,11 @@ impl<'a> Scene<'a> {
                 car.color = Color::Red;
             }
             return match &self.trace.result {
-                Err(error) => self.fail(error, format!("It stops here, at {sum}")),
+                Err(error) => self.fail(error, format!("{STOPS_HERE}{sum}")),
                 Ok(_) => Ok(()),
             };
         };
-        let text = format!("{sum} = {}", short(value));
+        let text = format!("{sum} = {}", number(value));
         self.say(Color::Yellow, text, "");
         self.hold(550)?;
         self.merge(x + width / 2, value)
@@ -1268,7 +1280,15 @@ mod tests {
     #[test]
     fn nothing_is_clipped() -> io::Result<()> {
         const MARGIN: usize = 40;
-        for source in GOOD.into_iter().chain(BAD) {
+        let wide = [
+            "3.14159265 * 2",
+            "a_long_name_here = 1",
+            "a_very_long_name_here * 2",
+            "12345678901 - 12345678900",
+            "100000000000.5 & 1",
+            "-99999999999999 - 99999999999999",
+        ];
+        for source in GOOD.into_iter().chain(BAD).chain(wide) {
             let trace = Engine::new().trace(source);
             let Some(layout) = Layout::new(source, &trace) else {
                 continue;
@@ -1303,6 +1323,8 @@ mod tests {
     #[test]
     fn sizes() {
         assert!(needed("-5 ^ 2").is_some_and(|(w, h)| w <= 80 && h <= 23));
+        assert!(needed("3.14159265 * 2").is_some_and(|(w, _)| w < 80));
+        assert!(needed("total_cost = 3 * 2").is_some_and(|(w, _)| w < 80));
         assert_eq!(needed(""), None);
         assert_eq!(needed("$"), None);
         assert_eq!(needed("1 + 2 # é"), None);
