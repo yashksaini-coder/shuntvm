@@ -12,16 +12,26 @@ use std::time::{Duration, Instant};
 
 use shuntvm::{Engine, Step, Trace};
 
-/// A frame this late means the program was paused with Ctrl+Z. The shell has written over the
-/// drawing since, so it starts again on fresh rows.
-const PAUSED: Duration = Duration::from_millis(500);
+use super::terminal::{Terminal, Watch};
+
+const HINT: &str = "Press any key to skip";
 
 /// Shows how `source` is evaluated, then its result. Variables are left unchanged.
 /// Where an animation is possible it plays at `speed`, otherwise the steps are shown as a table.
-pub fn run(out: &mut dyn Write, engine: &Engine, source: &str, speed: f64) -> io::Result<()> {
+pub fn run(
+    out: &mut dyn Write,
+    terminal: Option<&Terminal>,
+    engine: &Engine,
+    source: &str,
+    speed: f64,
+) -> io::Result<()> {
     let trace = engine.trace(source);
     let styled = io::stdout().is_terminal() && allows_escape_codes();
-    if !(styled && animate(out, source, &trace, speed)?) {
+    let animated = match terminal {
+        Some(terminal) if styled => animate(out, terminal, source, &trace, speed)?,
+        _ => false,
+    };
+    if !animated {
         table::write(out, &trace, styled)?;
         // Nothing was drawn if the text could not even be read.
         if trace
@@ -51,14 +61,17 @@ fn allows_escape_codes() -> bool {
 }
 
 /// Plays the animation. Returns `false` if it can't be shown on this terminal.
-fn animate(out: &mut dyn Write, source: &str, trace: &Trace, speed: f64) -> io::Result<bool> {
-    if !io::stdin().is_terminal() {
-        return Ok(false);
-    }
+fn animate(
+    out: &mut dyn Write,
+    terminal: &Terminal,
+    source: &str,
+    trace: &Trace,
+    speed: f64,
+) -> io::Result<bool> {
     let Some((width, height)) = scene::size(source, trace) else {
         return Ok(false);
     };
-    let Some((columns, rows)) = term::size() else {
+    let Some((columns, rows)) = terminal.size() else {
         return Ok(false);
     };
     if columns <= width || rows <= height {
@@ -70,21 +83,45 @@ fn animate(out: &mut dyn Write, source: &str, trace: &Trace, speed: f64) -> io::
         )?;
         return Ok(false);
     }
+    let Some(mut keys) = terminal.watch() else {
+        return Ok(false);
+    };
 
     let mut painter = term::Painter::new(out, width, height)?;
+    write!(out, "{HINT}\r")?;
     let mut due = Instant::now();
-    let played = scene::play(source, trace, &mut |canvas, hold| {
-        if due.elapsed() > PAUSED {
-            painter = term::Painter::new(out, width, height)?;
+    // The latest frame, once a key was pressed. Only the last of them is drawn.
+    let mut skipped = None;
+    scene::play(source, trace, &mut |canvas, hold| {
+        if skipped.is_some() || keys.key_pressed() {
+            skipped = Some(canvas.clone());
+            return Ok(());
         }
         painter.draw(out, canvas)?;
         due += hold.div_f64(speed);
-        let now = Instant::now();
-        thread::sleep(due.saturating_duration_since(now));
+        wait_until(due, &mut keys, &mut || skipped = Some(canvas.clone()));
         // When running late, carry on from here instead of rushing.
-        due = due.max(now);
+        due = due.max(Instant::now());
         Ok(())
-    });
-    term::discard_input();
-    played.map(|()| true)
+    })?;
+    if let Some(last) = skipped {
+        painter.draw(out, &last)?;
+    }
+    write!(out, "\x1b[K")?;
+    Ok(true)
+}
+
+/// Sleeps until `due`, or calls `skip` as soon as a key is pressed.
+fn wait_until(due: Instant, keys: &mut Watch, skip: &mut dyn FnMut()) {
+    const PATIENCE: Duration = Duration::from_millis(50);
+    loop {
+        let left = due.saturating_duration_since(Instant::now());
+        thread::sleep(left.min(PATIENCE));
+        if left <= PATIENCE {
+            return;
+        }
+        if keys.key_pressed() {
+            return skip();
+        }
+    }
 }

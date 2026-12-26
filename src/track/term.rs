@@ -1,63 +1,9 @@
 //! Draws canvases on the terminal, over each other, without leaving the normal screen.
 
 use std::env;
-use std::fs::File;
-use std::io::{self, Read, Write};
-use std::process::{Command, Stdio};
+use std::io::{self, Write};
 
 use super::canvas::{Canvas, Color, Style};
-
-/// The size of the terminal on stdin, as `(columns, rows)`, or `None` if it can't be found out.
-pub fn size() -> Option<(usize, usize)> {
-    if !cfg!(unix) {
-        return None;
-    }
-    // std can't ask for the size, and asking the system directly needs unsafe code.
-    let output = Command::new("stty")
-        .arg("size")
-        .stdin(Stdio::inherit())
-        .output()
-        .ok()?;
-    parse_size(std::str::from_utf8(&output.stdout).ok()?)
-}
-
-/// Reads the `rows columns` line of `stty size`. Terminals that don't know their size say `0 0`.
-fn parse_size(text: &str) -> Option<(usize, usize)> {
-    let (rows, columns) = text.trim().split_once(' ')?;
-    let size = (columns.parse().ok()?, rows.parse().ok()?);
-    (size.0 > 0 && size.1 > 0).then_some(size)
-}
-
-/// Throws away anything typed since the last line was read. Nothing happens if that isn't possible.
-///
-/// Keys typed during the animation are wiped from the screen, so keeping them would slip invisible
-/// text into the next expression.
-pub fn discard_input() {
-    let stty = |settings: &str| {
-        let output = Command::new("stty")
-            .args(settings.split(' '))
-            .stdin(Stdio::inherit())
-            .output()
-            .ok()?;
-        output
-            .status
-            .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
-    };
-    if !cfg!(unix) {
-        return;
-    }
-    // Not `io::stdin()`: the prompt loop holds its lock.
-    let (Some(saved), Ok(mut keys)) = (stty("-g"), File::open("/dev/tty")) else {
-        return;
-    };
-    // Makes reads return at once, even without a finished line.
-    if stty("-icanon min 0 time 0").is_some() {
-        let mut typed = [0; 1024];
-        while keys.read(&mut typed).is_ok_and(|count| count > 0) {}
-    }
-    stty(&saved);
-}
 
 /// Whether the terminal says it can show 24-bit colour.
 fn has_truecolor() -> bool {
@@ -66,8 +12,8 @@ fn has_truecolor() -> bool {
 
 /// Draws canvases of one size in place.
 ///
-/// Between frames the cursor waits on the row below the drawing with colours reset, so the shell
-/// gets a usable terminal back even if Ctrl+C kills the program.
+/// Between frames the cursor waits on the row below the drawing with colours reset, so the
+/// terminal is usable even if the program is killed.
 pub struct Painter {
     shown: Canvas,
     width: usize,
@@ -123,10 +69,6 @@ impl Painter {
         }
         frame.push_str("\x1b[0m");
         move_cursor(&mut frame, cursor.1, parked);
-        // Wipes keys typed during the animation, which the terminal echoes here.
-        // ponytail: an echoed Enter still moves the drawing down a row; preventing it means turning
-        // echo off, and Ctrl+C would then leave it off.
-        frame.push_str("\x1b[K");
         frame
     }
 }
@@ -337,15 +279,8 @@ mod tests {
         painter.draw(&mut out, &canvas)?;
         assert_eq!(
             String::from_utf8_lossy(&out),
-            "\r\x1b[3A\x1b[4C\x1b[0mX\x1b[0m\r\x1b[3B\x1b[K"
+            "\r\x1b[3A\x1b[4C\x1b[0mX\x1b[0m\r\x1b[3B"
         );
         Ok(())
-    }
-
-    #[test]
-    fn reads_the_size_stty_prints() {
-        assert_eq!(parse_size("24 80\n"), Some((80, 24)));
-        assert_eq!(parse_size("0 0\n"), None);
-        assert_eq!(parse_size(""), None);
     }
 }
