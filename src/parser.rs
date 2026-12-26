@@ -3,6 +3,7 @@
 use crate::{
     error::ShuntError,
     token::{Operator, Token},
+    trace::{Sink, Step},
 };
 
 /// Converts an infix token slice into Reverse Polish Notation (RPN).
@@ -13,13 +14,33 @@ use crate::{
 /// or [`ShuntError::InvalidToken`] if an unexpected assignment token appears inside
 /// the expression stream.
 pub fn parse(tokens: &[Token]) -> Result<Vec<Token>, ShuntError> {
+    parse_with(tokens, &mut ())
+}
+
+/// Moves a token that just left the operator stack to the output.
+fn release(output: &mut Vec<Token>, token: Token, by: Option<&Token>, sink: &mut impl Sink) {
+    sink.record(|| Step::Release {
+        token: token.clone(),
+        by: by.cloned(),
+    });
+    output.push(token);
+}
+
+/// [`parse`], reporting each move to `sink`.
+pub(crate) fn parse_with(tokens: &[Token], sink: &mut impl Sink) -> Result<Vec<Token>, ShuntError> {
     let mut output: Vec<Token> = Vec::new();
     let mut op_stack: Vec<Token> = Vec::new();
 
     for token in tokens {
         match token {
-            Token::Number(_) | Token::Identifier(_) => output.push(token.clone()),
-            Token::Func(_) | Token::LeftParen => op_stack.push(token.clone()),
+            Token::Number(_) | Token::Identifier(_) => {
+                sink.record(|| Step::Through(token.clone()));
+                output.push(token.clone());
+            }
+            Token::Func(_) | Token::LeftParen => {
+                sink.record(|| Step::Hold(token.clone()));
+                op_stack.push(token.clone());
+            }
             Token::RightParen => {
                 let mut found_left_paren = false;
                 while let Some(top) = op_stack.pop() {
@@ -27,16 +48,18 @@ pub fn parse(tokens: &[Token]) -> Result<Vec<Token>, ShuntError> {
                         found_left_paren = true;
                         break;
                     }
-                    output.push(top);
+                    release(&mut output, top, Some(token), sink);
                 }
 
                 if !found_left_paren {
                     return Err(ShuntError::MismatchedParenthesis);
                 }
 
+                sink.record(|| Step::CloseGroup);
+
                 if matches!(op_stack.last(), Some(Token::Func(_))) {
                     if let Some(func_tok) = op_stack.pop() {
-                        output.push(func_tok);
+                        release(&mut output, func_tok, Some(token), sink);
                     }
                 }
             }
@@ -46,7 +69,7 @@ pub fn parse(tokens: &[Token]) -> Result<Vec<Token>, ShuntError> {
                         // A minus sign starts the function's argument, so the function must wait.
                         Token::Func(_) if *curr_op != Operator::UnaryMinus => {
                             if let Some(func_tok) = op_stack.pop() {
-                                output.push(func_tok);
+                                release(&mut output, func_tok, Some(token), sink);
                             }
                         }
                         Token::Op(prev_op) => {
@@ -56,7 +79,7 @@ pub fn parse(tokens: &[Token]) -> Result<Vec<Token>, ShuntError> {
 
                             if should_pop {
                                 if let Some(prev_tok) = op_stack.pop() {
-                                    output.push(prev_tok);
+                                    release(&mut output, prev_tok, Some(token), sink);
                                 }
                             } else {
                                 break;
@@ -66,7 +89,8 @@ pub fn parse(tokens: &[Token]) -> Result<Vec<Token>, ShuntError> {
                     }
                 }
 
-                op_stack.push(Token::Op(*curr_op));
+                sink.record(|| Step::Hold(token.clone()));
+                op_stack.push(token.clone());
             }
             Token::Assign => {
                 return Err(ShuntError::InvalidToken(String::from("=")));
@@ -78,7 +102,7 @@ pub fn parse(tokens: &[Token]) -> Result<Vec<Token>, ShuntError> {
         if matches!(top, Token::LeftParen | Token::RightParen) {
             return Err(ShuntError::MismatchedParenthesis);
         }
-        output.push(top);
+        release(&mut output, top, None, sink);
     }
 
     Ok(output)

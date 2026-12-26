@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 
 use crate::error::ShuntError;
-use crate::lexer::tokenize;
-use crate::parser::parse;
+use crate::lexer::{tokenize, tokenize_with};
+use crate::parser::parse_with;
 use crate::token::{Function, Operator, Token};
+use crate::trace::{Sink, Step, Trace};
 
 /// Built-in constants. They are seeded into every engine and cannot be reassigned.
 const CONSTANTS: [(&str, f64); 2] = [("pi", std::f64::consts::PI), ("e", std::f64::consts::E)];
@@ -44,6 +45,15 @@ impl Engine {
         self.eval_tokens(&tokens)
     }
 
+    /// Evaluates one line of input, recording every step. Variables are left unchanged.
+    #[must_use]
+    pub fn trace(&self, input: &str) -> Trace {
+        let mut steps = Vec::new();
+        let result = tokenize_with(input, &mut steps)
+            .and_then(|tokens| self.compute(&tokens, &mut steps).map(|(_, value)| value));
+        Trace { steps, result }
+    }
+
     /// Evaluates an infix token stream (supporting optional `ident = expr` assignment).
     ///
     /// # Errors
@@ -52,6 +62,20 @@ impl Engine {
     /// division by zero, domain violations, invalid integer operands, or an
     /// attempt to assign to a built-in constant.
     pub fn eval_tokens(&mut self, tokens: &[Token]) -> Result<f64, ShuntError> {
+        let (names, value) = self.compute(tokens, &mut ())?;
+        for name in names {
+            self.vars.insert(name.clone(), value);
+        }
+        self.vars.insert(String::from("ans"), value);
+        Ok(value)
+    }
+
+    /// Computes an infix token stream, returning its value and the names to assign it to.
+    fn compute<'t>(
+        &self,
+        tokens: &'t [Token],
+        sink: &mut impl Sink,
+    ) -> Result<(Vec<&'t String>, f64), ShuntError> {
         // Peel `a = b = ...` in a loop: recursing per name would let a long chain overflow the stack.
         let mut names = Vec::new();
         let mut expr = tokens;
@@ -62,17 +86,14 @@ impl Engine {
             if rest.is_empty() {
                 return Err(ShuntError::EmptyExpression);
             }
+            sink.record(|| Step::SetAside(name.clone()));
             names.push(name);
             expr = rest;
         }
 
-        let rpn = parse(expr)?;
-        let value = self.eval_rpn(&rpn)?;
-        for name in names {
-            self.vars.insert(name.clone(), value);
-        }
-        self.vars.insert(String::from("ans"), value);
-        Ok(value)
+        let rpn = parse_with(expr, sink)?;
+        let value = self.run_rpn(&rpn, sink)?;
+        Ok((names, value))
     }
 
     /// Evaluates a pre-compiled RPN token slice on the value stack.
@@ -82,33 +103,48 @@ impl Engine {
     /// Returns a typed [`ShuntError`] on stack faults, undefined variables,
     /// division by zero, or domain errors.
     pub fn eval_rpn(&self, rpn: &[Token]) -> Result<f64, ShuntError> {
+        self.run_rpn(rpn, &mut ())
+    }
+
+    /// [`Self::eval_rpn`], reporting each push and operation to `sink`.
+    fn run_rpn(&self, rpn: &[Token], sink: &mut impl Sink) -> Result<f64, ShuntError> {
         let mut stack: Vec<f64> = Vec::new();
 
         for token in rpn {
             match token {
-                Token::Number(n) => stack.push(*n),
+                Token::Number(n) => {
+                    sink.record(|| Step::Push {
+                        token: token.clone(),
+                        value: *n,
+                    });
+                    stack.push(*n);
+                }
                 Token::Identifier(name) => {
                     let val = self
                         .vars
                         .get(name)
                         .copied()
                         .ok_or_else(|| ShuntError::UndefinedValue(name.clone()))?;
+                    sink.record(|| Step::Push {
+                        token: token.clone(),
+                        value: val,
+                    });
                     stack.push(val);
                 }
                 Token::Op(Operator::UnaryMinus) => {
                     let val = pop_one(&mut stack, "unary minus")?;
-                    stack.push(-val);
+                    stack.push(applied(token, &[val], Ok(-val), sink)?);
                 }
                 Token::Op(op) => {
                     let rhs = pop_one(&mut stack, "binary rhs")?;
                     let lhs = pop_one(&mut stack, "binary lhs")?;
-                    let res = apply_binary(*op, lhs, rhs)?;
-                    stack.push(res);
+                    let res = apply_binary(*op, lhs, rhs);
+                    stack.push(applied(token, &[lhs, rhs], res, sink)?);
                 }
                 Token::Func(func) => {
                     let arg = pop_one(&mut stack, "function arg")?;
-                    let res = apply_func(*func, arg)?;
-                    stack.push(res);
+                    let res = apply_func(*func, arg);
+                    stack.push(applied(token, &[arg], res, sink)?);
                 }
                 Token::Assign | Token::LeftParen | Token::RightParen => {
                     return Err(ShuntError::InvalidToken(format!("{token:?}")));
@@ -124,6 +160,21 @@ impl Engine {
             n => Err(ShuntError::TrailingValues(n)),
         }
     }
+}
+
+/// Reports an operation, whether or not it worked, and passes its result on.
+fn applied(
+    token: &Token,
+    operands: &[f64],
+    result: Result<f64, ShuntError>,
+    sink: &mut impl Sink,
+) -> Result<f64, ShuntError> {
+    sink.record(|| Step::Apply {
+        token: token.clone(),
+        operands: operands.to_vec(),
+        value: result.as_ref().ok().copied(),
+    });
+    result
 }
 
 fn pop_one(stack: &mut Vec<f64>, ctx: &str) -> Result<f64, ShuntError> {

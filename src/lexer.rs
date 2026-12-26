@@ -5,6 +5,7 @@ use std::str::CharIndices;
 
 use crate::error::ShuntError;
 use crate::token::{Function, Operator, Token};
+use crate::trace::{Sink, Step};
 
 /// Tracks the syntactic role of the previously emitted token so `-` can be
 /// disambiguated between unary negation and binary subtraction without borrowing
@@ -25,6 +26,11 @@ enum PrevKind {
 /// Returns a typed [`ShuntError`] on empty input, unrecognized characters,
 /// malformed numeric literals, or partial multi-character operators.
 pub fn tokenize(input: &str) -> Result<Vec<Token>, ShuntError> {
+    tokenize_with(input, &mut ())
+}
+
+/// [`tokenize`], reporting each token to `sink`.
+pub(crate) fn tokenize_with(input: &str, sink: &mut impl Sink) -> Result<Vec<Token>, ShuntError> {
     let mut tokens: Vec<Token> = Vec::new();
     let mut chars = input.char_indices().peekable();
     let mut prev_kind = PrevKind::None;
@@ -65,6 +71,14 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ShuntError> {
             let (tok, next_kind) = scan_single_char(&mut chars, ch)?;
             tokens.push(tok);
             prev_kind = next_kind;
+        }
+
+        if let Some(token) = tokens.last() {
+            let end = chars.peek().map_or(input.len(), |&(next, _)| next);
+            sink.record(|| Step::Lex {
+                token: token.clone(),
+                span: idx..end,
+            });
         }
     }
 

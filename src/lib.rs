@@ -8,10 +8,13 @@ pub mod lexer;
 pub mod parser;
 /// Token, Operator and Function enum and Operator precedence metadata
 pub mod token;
+/// Step-by-step recording of one evaluation.
+pub mod trace;
 /// RPN stack virtual machine and stateful variable memory.
 pub mod vm;
 
 pub use error::ShuntError;
+pub use trace::{Step, Trace};
 pub use vm::Engine;
 
 /// Compiles the README's Rust examples as doctests so they cannot drift from the API.
