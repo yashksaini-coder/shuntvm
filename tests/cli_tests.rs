@@ -78,7 +78,7 @@ fn speed_is_checked_and_remembered() -> io::Result<()> {
     assert_eq!(
         session(":speed\n:speed 0.25\n:speed 0.2\n:speed 11\n:speed NaN\n:speed fast\n:speed\n")?,
         [
-            "Speed: 1",
+            "Speed: 2",
             "Speed: 0.25",
             error,
             error,

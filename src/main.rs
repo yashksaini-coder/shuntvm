@@ -58,7 +58,7 @@ fn set_speed(out: &mut dyn Write, speed: &mut f64, argument: &str) -> io::Result
 
 fn main() {
     let mut engine = Engine::new();
-    let mut speed = 1.0;
+    let mut speed = 2.0;
     let stdin = io::stdin();
     let mut stdout = io::stdout();
     let interactive = stdin.is_terminal();
