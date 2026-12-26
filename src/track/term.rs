@@ -80,9 +80,10 @@ impl Painter {
                 if cursor != (x, y) {
                     move_cursor(&mut frame, cursor.1, (x, y));
                 }
-                if style != Some(cell.style) {
-                    frame.push_str(&style_code(cell.style, self.truecolor));
-                    style = Some(cell.style);
+                let wanted = (cell.style, is_edge(cell.ch));
+                if style != Some(wanted) {
+                    frame.push_str(&style_code(wanted.0, wanted.1, self.truecolor));
+                    style = Some(wanted);
                 }
                 frame.push(cell.ch);
                 cursor = (x + 1, y);
@@ -115,17 +116,23 @@ fn move_cursor(frame: &mut String, from: usize, (x, y): (usize, usize)) {
     }
 }
 
-/// The escape code that switches from any style to `style`.
-fn style_code(style: Style, truecolor: bool) -> String {
+/// Whether `ch` draws the top or bottom of a car, which must match its solid middle.
+const fn is_edge(ch: char) -> bool {
+    matches!(ch, '▄' | '▀')
+}
+
+/// The escape code that switches from any style to `style`. Text without a background is adjusted
+/// so it can be read on light and dark terminals, unless it must be the `exact` colour.
+fn style_code(style: Style, exact: bool, truecolor: bool) -> String {
     let mut code = String::from("\x1b[0");
     if style.bold {
         code.push_str(";1");
     }
     match (style.fg, style.bg) {
         // The terminal's own text colour, which is readable on light and dark backgrounds.
-        (Color::Paper, None) => {}
+        (Color::Paper, None) if !exact => {}
         // Muted is too pale for a light background. Rail is readable on both.
-        (Color::Muted, None) => code.push_str(&color_code(38, Color::Rail, truecolor)),
+        (Color::Muted, None) if !exact => code.push_str(&color_code(38, Color::Rail, truecolor)),
         (fg, _) => code.push_str(&color_code(38, fg, truecolor)),
     }
     if let Some(bg) = style.bg {
@@ -269,7 +276,7 @@ mod tests {
             for (row, cells) in screen.rows[top..].iter().zip(canvas.rows()) {
                 let expected: Vec<_> = cells
                     .iter()
-                    .map(|cell| (cell.ch, style_code(cell.style, truecolor)))
+                    .map(|cell| (cell.ch, style_code(cell.style, is_edge(cell.ch), truecolor)))
                     .collect();
                 assert_eq!(row[..8], expected);
             }
