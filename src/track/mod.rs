@@ -10,7 +10,7 @@ use std::io::{self, IsTerminal, Write};
 use std::thread;
 use std::time::Instant;
 
-use shuntvm::{Engine, Trace};
+use shuntvm::{Engine, Step, Trace};
 
 /// Shows how `source` is evaluated, then its result. Variables are left unchanged.
 /// Where an animation is possible it plays at `speed`, otherwise the steps are shown as a table.
@@ -19,6 +19,14 @@ pub fn run(out: &mut dyn Write, engine: &Engine, source: &str, speed: f64) -> io
     let styled = io::stdout().is_terminal() && allows_escape_codes();
     if !(styled && animate(out, source, &trace, speed)?) {
         table::write(out, &trace, styled)?;
+        // Nothing was drawn if the text could not even be read.
+        if trace
+            .steps
+            .iter()
+            .any(|step| !matches!(step, Step::Lex { .. }))
+        {
+            writeln!(out)?;
+        }
     }
     super::write_result(out, trace.result)
 }
