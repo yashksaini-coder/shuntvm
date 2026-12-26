@@ -1,5 +1,6 @@
 # shuntvm
 
+[![crates.io](https://img.shields.io/crates/v/shuntvm.svg)](https://crates.io/crates/shuntvm)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](#license)
 [![Zero Panic](https://img.shields.io/badge/safety-zero--panic-brightgreen.svg)](#safety--error-taxonomy-shunterror)
 
