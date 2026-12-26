@@ -36,6 +36,7 @@ Here is the second stage at work. Numbers and names roll straight through, while
 - **Bitwise Operations with Integer Guards**: Supports bitwise AND (`&`), OR (`|`), XOR (`xor`), left shift (`<<`), and right shift (`>>`). Rejects floating-point numbers with fractional components via `ShuntError::IntegerRequired`.
 - **Context-Aware Unary Operators**: Automatically distinguishes binary subtraction (`5 - 3`) from unary negation (`-5`, `3 * -2`, `--4`, `-5 ^ 2`) at the lexical boundary.
 - **Right-Associative Exponentiation**: Properly evaluates chained powers (`2 ^ 3 ^ 2` evaluates to `2 ^ 9 = 512`, not `64`).
+- **Step-by-Step Replay**: `:track` animates how an expression is evaluated, right in the terminal.
 - **Stateful Register Memory**: Built-in constants (`pi`, `e`), automatic `ans` register tracking, and user-defined variable assignment (`x = 0x10 * 2`).
 
 ---
@@ -86,6 +87,20 @@ Error: integer operand required for '&'
 Error: division by zero
 ```
 
+The prompt has the editing keys you'd expect: the arrow keys move through the line and bring back earlier ones, and Ctrl+C clears it.
+
+### Watch It Think: `:track`
+
+Put `:track` in front of any expression to see how it is worked out. The text is cut into tokens, the shunting yard sorts them, and the stack machine runs the result:
+
+![:track pi * r ^ 2, animated. The text splits into coloured tokens. Names and numbers roll straight to the output while the operators wait on a siding, and ^ leaves before *. The stack machine then turns 3.1416, 5 and 2 into 78.5398.](docs/images/track.gif)
+
+It replays the steps the real parser and VM took, including where an expression fails. Your variables and `ans` are left alone.
+
+- Press any key to skip to the end.
+- `:speed 1` slows it down and `:speed 4` speeds it up. Any number from 0.25 to 10 works, and 2 is the default.
+- In a small window, on Windows, or when the output is piped, the same steps are shown as a table.
+
 ### Library Usage
 
 `shuntvm` can be embedded directly as a library crate to evaluate expressions inside your own Rust applications. Add it to your project:
@@ -108,6 +123,18 @@ fn main() -> Result<(), ShuntError> {
     println!("Computed Area: {:.4}", area);
     Ok(())
 }
+```
+
+To get the steps as data, use `Engine::trace`. It leaves the engine's variables unchanged:
+
+```rust
+use shuntvm::{Engine, Step};
+
+let trace = Engine::new().trace("2 + 3 * 4");
+assert_eq!(trace.result, Ok(14.0));
+
+let operations = trace.steps.iter().filter(|step| matches!(step, Step::Apply { .. }));
+assert_eq!(operations.count(), 2);
 ```
 
 ---
