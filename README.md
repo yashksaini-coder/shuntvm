@@ -31,6 +31,7 @@ Here is the second stage at work. Numbers and names roll straight through, while
 ## Key Features
 
 - **Zero-Panic Execution**: Total resilience against invalid syntax, stack underflows, domain violations, and division by zero.
+- **Checked Against a Second Calculator**: A million generated expressions compared with a separate implementation, with [zero disagreements](#checking-the-answers).
 - **Zero External Dependencies**: Implemented entirely with the Rust standard library (`std`).
 - **Multi-Base Numeric Literals**: Native support for IEEE-754 floats (`3.1415`), hexadecimal (`0xFF`), and binary (`0b1010`) literals.
 - **Bitwise Operations with Integer Guards**: Supports bitwise AND (`&`), OR (`|`), XOR (`xor`), left shift (`<<`), and right shift (`>>`). Rejects floating-point numbers with fractional components via `ShuntError::IntegerRequired`.
@@ -165,6 +166,23 @@ Run the unit and integration test suites (covering precedence, associativity, mu
 cargo test
 cargo clippy -- -D warnings
 ```
+
+### Checking the Answers
+
+[`tests/second_opinion.py`](tests/second_opinion.py) compares shuntvm with a second calculator, written separately in Python with a different method. It generates a million expressions, always the same ones, and both sides must give the same number to 12 digits or both refuse the expression:
+
+```bash
+cargo build --release
+python3 tests/second_opinion.py
+```
+
+```text
+1,000,000 expressions compared, 552,400 of them different
+685,933 have an answer, 314,067 should be refused
+0 disagreements
+```
+
+The second calculator follows shuntvm's own rules, such as `-5 ^ 2` being 25. Run against version 0.1.1, which got `2 + sin -1` wrong, the same check finds 10,348 disagreements.
 
 ## License
 
