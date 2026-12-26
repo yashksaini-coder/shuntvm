@@ -1175,3 +1175,169 @@ impl<'a> Scene<'a> {
 fn ticks(ms: u32) -> u32 {
     ((ms * FPS + 500) / 1000).max(1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shuntvm::Engine;
+
+    const GOOD: [&str; 21] = [
+        "7",
+        "-5 ^ 2",
+        "r = 5 + -2 * sin(pi / 2)",
+        "a = b = 3",
+        "sin 1 + 2",
+        "sin(cos(0))",
+        "2 ** 3 ^ 2",
+        "10 - 4 - 3",
+        "--5",
+        "0xFF & 0b1010 xor 3 | 1 << 4 >> 1",
+        "0x7FFFFFFFFFFFFFFF",
+        "((1 + 2) * (3 + 4)) % 5",
+        "1 + (2 + (3 + (4 + (5 + 6))))",
+        "sqrt(2) / 1000000",
+        "12345678901234567890 * 1",
+        "a_very_long_variable_name_indeed = 1.5",
+        "a_very_long_variable_name_indeed = b_very_long_variable_name_indeed = 1",
+        "\t1 +\t2",
+        "fact(5) - abs(-3) + log(e)",
+        "ans + 1",
+        "0.00000000000001 - 1",
+    ];
+    const BAD: [&str; 24] = [
+        "1 + 2 $ 3",
+        "5 < 3",
+        "1 + 12.3.4",
+        "x = ",
+        "pi = 3",
+        "a = pi = 3",
+        "5 = 3",
+        "= 5",
+        "(1 + 2",
+        "(1 + 2)) * 3",
+        ")",
+        "(",
+        "()",
+        "a = ()",
+        "1 + nope",
+        "an_undefined_name_that_goes_on_and_on_and_on_and_on_and_on * 2",
+        "1 +",
+        "* 2",
+        "sin -1 + 2",
+        "1 2 3 4 5",
+        "10 / (4 - 4)",
+        "r = sqrt(1 - 5)",
+        "1.5 & 2",
+        "2 ^ 5000",
+    ];
+
+    /// The rows of a frame without their colours.
+    fn text(canvas: &Canvas) -> Vec<String> {
+        canvas
+            .rows()
+            .map(|row| row.iter().map(|cell| cell.ch).collect())
+            .collect()
+    }
+
+    fn needed(source: &str) -> Option<(usize, usize)> {
+        size(source, &Engine::new().trace(source))
+    }
+
+    #[test]
+    fn frames_have_the_promised_size_and_differ() -> io::Result<()> {
+        for source in GOOD.into_iter().chain(BAD) {
+            let trace = Engine::new().trace(source);
+            let Some((width, height)) = size(source, &trace) else {
+                // Only an error in the very first token leaves nothing to show.
+                assert!(trace.steps.is_empty(), "{source}");
+                continue;
+            };
+            let mut last: Option<Canvas> = None;
+            let mut total = Duration::ZERO;
+            play(source, &trace, &mut |frame, time| {
+                assert_eq!(frame.rows().count(), height, "{source}");
+                assert!(frame.rows().all(|row| row.len() == width), "{source}");
+                assert_ne!(last.as_ref(), Some(frame), "{source}");
+                assert!(!time.is_zero(), "{source}");
+                last = Some(frame.clone());
+                total += time;
+                Ok(())
+            })?;
+            let shown = last.map_or_else(String::new, |frame| text(&frame).join("\n"));
+            let ending = match &trace.result {
+                Ok(value) => short(*value),
+                Err(error) => error.to_string(),
+            };
+            assert!(shown.contains(&ending), "{source}:\n{shown}");
+            assert_eq!(trace.result.is_ok(), GOOD.contains(&source), "{source}");
+            assert!(total > Duration::from_secs(4), "{source}: {total:?}");
+            assert!(total < Duration::from_secs(100), "{source}: {total:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn nothing_is_clipped() -> io::Result<()> {
+        const MARGIN: usize = 40;
+        for source in GOOD.into_iter().chain(BAD) {
+            let trace = Engine::new().trace(source);
+            let Some(layout) = Layout::new(source, &trace) else {
+                continue;
+            };
+            let (width, height) = (layout.width, layout.height);
+            let canvas = (width + MARGIN, height + MARGIN);
+            let mut check = |frame: &Canvas, _| {
+                for (y, row) in text(frame).iter().enumerate() {
+                    let inside = if y < height { width } else { 0 };
+                    let spill: String = row.chars().skip(inside).collect();
+                    assert!(spill.trim().is_empty(), "{source}: {spill}");
+                }
+                Ok(())
+            };
+            Scene::new(source, &trace, layout, canvas, &mut check).play()?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn stops_at_the_first_emit_error() {
+        let trace = Engine::new().trace("1 + 2");
+        let mut calls = 0;
+        let result = play("1 + 2", &trace, &mut |_, _| {
+            calls += 1;
+            Err(io::ErrorKind::BrokenPipe.into())
+        });
+        assert!(result.is_err());
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn sizes() {
+        assert!(needed("-5 ^ 2").is_some_and(|(w, h)| w <= 80 && h <= 23));
+        assert_eq!(needed(""), None);
+        assert_eq!(needed("$"), None);
+        assert_eq!(needed("1 + 2 # é"), None);
+        assert_eq!(needed("1 + \u{1b}[2J"), None);
+        let long = format!("{}1", "1+".repeat(100_000));
+        assert!(needed(&long).is_some_and(|(w, _)| w > 100_000));
+    }
+
+    #[test]
+    fn values_are_short_and_never_falsely_zero() {
+        for (value, expected) in [
+            (0.0, "0"),
+            (3.0, "3"),
+            (-0.5, "-0.5"),
+            (std::f64::consts::PI, "3.1416"),
+            (100.0, "100"),
+            (123_456.789, "123456.789"),
+            (4_294_967_295.0, "4294967295"),
+            (1e15, "1e15"),
+            (0.000_05, "5e-5"),
+            (-1.234_56e-100, "-1.23e-100"),
+        ] {
+            assert_eq!(short(value), expected);
+        }
+        assert!(short(f64::MIN).len() <= BLOCK - CAR_PADDING);
+    }
+}
