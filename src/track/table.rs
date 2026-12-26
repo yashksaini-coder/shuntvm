@@ -280,6 +280,9 @@ impl<'t> Yard<'t> {
                 operator(*top),
                 top.precedence()
             ),
+            Some(func @ Token::Func(_)) => {
+                format!("{} needs its value first: {name} waits on top", label(func))
+            }
             Some(_) => String::from("first in the group: waits"),
         })
     }

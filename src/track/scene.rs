@@ -892,6 +892,11 @@ impl<'a> Scene<'a> {
                 ),
                 format!("So {name} waits in front of it"),
             ),
+            Some((Token::Func(_), top_name)) => (
+                "function first",
+                format!("{top_name} needs its value first"),
+                format!("So {name} waits in front of it"),
+            ),
             Some(_) => (
                 "group empty",
                 format!("Nothing is waiting in this group, so {name} waits"),
@@ -1182,7 +1187,8 @@ mod tests {
     use super::*;
     use shuntvm::Engine;
 
-    const GOOD: [&str; 21] = [
+    const GOOD: [&str; 22] = [
+        "sin -1 + 2",
         "7",
         "-5 ^ 2",
         "r = 5 + -2 * sin(pi / 2)",
@@ -1205,7 +1211,7 @@ mod tests {
         "ans + 1",
         "0.00000000000001 - 1",
     ];
-    const BAD: [&str; 24] = [
+    const BAD: [&str; 23] = [
         "1 + 2 $ 3",
         "5 < 3",
         "1 + 12.3.4",
@@ -1224,7 +1230,6 @@ mod tests {
         "an_undefined_name_that_goes_on_and_on_and_on_and_on_and_on * 2",
         "1 +",
         "* 2",
-        "sin -1 + 2",
         "1 2 3 4 5",
         "10 / (4 - 4)",
         "r = sqrt(1 - 5)",

@@ -38,6 +38,8 @@ fn end_to_end_variables_and_ans() -> Result<(), ShuntError> {
 #[test]
 fn end_to_end_functions_and_factorial() {
     assert_eq!(eval_str("fact(5) + sqrt(16)"), Ok(124.0));
+    assert_eq!(eval_str("abs -3 + 1"), Ok(4.0));
+    assert_eq!(eval_str("abs -3"), eval_str("abs(-3)"));
 }
 
 #[test]

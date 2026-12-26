@@ -2,7 +2,7 @@
 
 use crate::{
     error::ShuntError,
-    token::Token,
+    token::{Operator, Token},
     trace::{Sink, Step},
 };
 
@@ -66,7 +66,8 @@ pub(crate) fn parse_with(tokens: &[Token], sink: &mut impl Sink) -> Result<Vec<T
             Token::Op(curr_op) => {
                 while let Some(top) = op_stack.last() {
                     match top {
-                        Token::Func(_) => {
+                        // A minus sign starts the function's argument, so the function must wait.
+                        Token::Func(_) if *curr_op != Operator::UnaryMinus => {
                             if let Some(func_tok) = op_stack.pop() {
                                 release(&mut output, func_tok, Some(token), sink);
                             }
@@ -110,7 +111,7 @@ pub(crate) fn parse_with(tokens: &[Token], sink: &mut impl Sink) -> Result<Vec<T
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::token::{Function, Operator};
+    use crate::token::Function;
 
     #[test]
     fn parses_precedence_and_parentheses() {
@@ -168,6 +169,29 @@ mod tests {
         assert_eq!(
             parse(&infix),
             Ok(vec![Token::Number(16.0), Token::Func(Function::Sqrt)]),
+        );
+    }
+
+    #[test]
+    fn negates_the_argument_of_a_function_without_parentheses() {
+        // sin -1 + 2
+        let infix = vec![
+            Token::Func(Function::Sin),
+            Token::Op(Operator::UnaryMinus),
+            Token::Number(1.0),
+            Token::Op(Operator::Add),
+            Token::Number(2.0),
+        ];
+
+        assert_eq!(
+            parse(&infix),
+            Ok(vec![
+                Token::Number(1.0),
+                Token::Op(Operator::UnaryMinus),
+                Token::Func(Function::Sin),
+                Token::Number(2.0),
+                Token::Op(Operator::Add),
+            ])
         );
     }
 
