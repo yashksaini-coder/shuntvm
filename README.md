@@ -73,7 +73,7 @@ shuntvm
 Example session:
 
 ```text
-shuntvm v0.1.1 — Type 'exit' or 'quit' to leave.
+shuntvm v0.1.2 — Type 'exit' or 'quit' to leave.
 › 3 + 4 * 2 / (1 - 5) ^ 2 ^ 3
 3.0001220703125
 › mask = 0b1010 | 0x05
