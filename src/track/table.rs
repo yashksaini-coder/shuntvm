@@ -86,6 +86,8 @@ impl Cell {
     }
 
     fn add(&mut self, text: &str, code: &str) {
+        // ponytail: counts a double-width character as one column, so such names shift their row;
+        // fixing that needs a table of character widths.
         self.width += text.chars().count();
         if self.color && !code.is_empty() {
             self.text.extend(["\x1b[", code, "m", text, "\x1b[0m"]);
