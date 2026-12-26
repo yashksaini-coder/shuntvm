@@ -13,6 +13,7 @@ use shuntvm::token::{Operator, Token};
 use shuntvm::{ShuntError, Step, Trace};
 
 use super::canvas::{Canvas, Color, Style};
+use super::table::number;
 
 const FPS: u32 = 30;
 
@@ -240,30 +241,18 @@ fn int(n: usize) -> isize {
     isize::try_from(n).unwrap_or(isize::MAX)
 }
 
-/// A value in at most 10 characters. Never shows a non-zero value as 0.
+/// A value as the table shows it, or rounded further to fit in a block.
 fn short(value: f64) -> String {
     const ROOM: usize = BLOCK - CAR_PADDING;
-    if value == 0.0 || value.abs() >= 0.001 {
-        for decimals in (0..=4).rev() {
-            let text = trim_zeros(&format!("{value:.decimals$}")).to_owned();
-            if text.len() <= ROOM {
-                return text;
-            }
-        }
+    let text = number(value);
+    if text.len() <= ROOM {
+        return text;
     }
-    let text = format!("{value:.2e}");
-    match text.split_once('e') {
-        Some((digits, power)) => format!("{}e{power}", trim_zeros(digits)),
-        None => text,
-    }
-}
-
-fn trim_zeros(number: &str) -> &str {
-    if number.contains('.') {
-        number.trim_end_matches('0').trim_end_matches('.')
-    } else {
-        number
-    }
+    (1..=3)
+        .rev()
+        .map(|decimals| format!("{value:.decimals$}"))
+        .find(|text| text.len() <= ROOM && value.abs() >= 1.0)
+        .unwrap_or_else(|| format!("{value:.2e}"))
 }
 
 /// One token or value as a coloured block, three rows high.

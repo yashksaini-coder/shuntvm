@@ -430,7 +430,7 @@ fn failed(token: &Token, operands: &[f64]) -> String {
 }
 
 /// A value in at most four decimals. Trailing zeros stay on a rounded one: `0.3000` is not `0.3`.
-fn number(value: f64) -> String {
+pub fn number(value: f64) -> String {
     if value.abs() < 1e15 {
         let exact = value.to_string();
         let rounded = format!("{value:.4}");
