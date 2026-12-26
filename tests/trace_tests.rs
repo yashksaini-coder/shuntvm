@@ -1,5 +1,7 @@
 //! Tries to catch `Engine::trace` disagreeing with the evaluation it claims to record.
 
+use std::time::{Duration, Instant};
+
 use shuntvm::lexer::tokenize;
 use shuntvm::parser::parse;
 use shuntvm::token::{Operator, Token};
@@ -418,5 +420,26 @@ fn every_error_is_traced_up_to_where_it_happened() {
         let trace = check(&mut Engine::new(), src);
         assert_eq!(trace.result, Err(error), "{src}");
         assert_eq!(trace.steps.len(), steps, "{src}: {:#?}", trace.steps);
+    }
+}
+
+#[test]
+fn long_inputs_trace_quickly_without_overflowing_the_stack() {
+    const N: usize = 100_000;
+    let inputs = [
+        format!("{}1", "0 + ".repeat(N)),
+        format!("{}1", "1 ^ ".repeat(N)),
+        format!("{}1", "-".repeat(2 * N)),
+        format!("{}1", "abs ".repeat(2 * N)),
+        format!("{}1{}", "(".repeat(N), ")".repeat(N)),
+        format!("{}1", "a = ".repeat(N)),
+    ];
+    for src in inputs {
+        let start = Instant::now();
+        let trace = Engine::new().trace(&src);
+        // Takes well under a second; the slack is for a loaded machine. Quadratic work would not fit.
+        assert!(start.elapsed() < Duration::from_secs(5));
+        assert_eq!(trace.result, Ok(1.0));
+        check(&mut Engine::new(), &src);
     }
 }
