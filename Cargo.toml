@@ -2,6 +2,7 @@
 name = "shuntvm"
 version = "0.1.2"
 edition = "2021"
+rust-version = "1.85"
 description = "A zero-panic Shunting-Yard expression compiler and RPN stack virtual machine."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/yashksaini-coder/shuntvm"
