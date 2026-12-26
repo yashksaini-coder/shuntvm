@@ -374,3 +374,49 @@ fn generated_expressions_trace_exactly_what_eval_does() -> Result<(), ShuntError
     assert!(values > 5_000 && errors > 5_000, "{values} / {errors}");
     Ok(())
 }
+
+#[test]
+fn every_error_is_traced_up_to_where_it_happened() {
+    let text = String::from;
+    // Each source, its error, and how many steps come before it.
+    let cases = [
+        ("", ShuntError::EmptyExpression, 0),
+        (" \u{3000}", ShuntError::EmptyExpression, 0),
+        ("()", ShuntError::EmptyExpression, 4),
+        ("a = b =", ShuntError::EmptyExpression, 5),
+        ("1 + @", ShuntError::InvalidToken(text("@")), 2),
+        (
+            "\u{e9} < 2",
+            ShuntError::InvalidToken(text("< at byte 3")),
+            1,
+        ),
+        ("1 = 2", ShuntError::InvalidToken(text("=")), 4),
+        ("1 + 0b102", ShuntError::MalformedNumber(text("0b102")), 2),
+        ("(1 + 2", ShuntError::MismatchedParenthesis, 9),
+        ("1 + 2)", ShuntError::MismatchedParenthesis, 8),
+        ("1 +", ShuntError::StackUnderflow(text("binary lhs")), 6),
+        ("-", ShuntError::StackUnderflow(text("unary minus")), 3),
+        ("sin", ShuntError::StackUnderflow(text("function arg")), 3),
+        ("5 5", ShuntError::TrailingValues(2), 6),
+        ("1 / 0", ShuntError::DivisionByZero, 10),
+        ("1 % (0)", ShuntError::DivisionByZero, 14),
+        (
+            "sqrt(-1)",
+            ShuntError::DomainError(text("sqrt of negative number")),
+            15,
+        ),
+        (
+            "0 ^ -1",
+            ShuntError::DomainError(text("non-finite result")),
+            14,
+        ),
+        ("nope + 1", ShuntError::UndefinedValue(text("nope")), 7),
+        ("1.5 & 1", ShuntError::IntegerRequired(text("&")), 10),
+        ("a = pi = 3", ShuntError::ConstantAssignment(text("pi")), 6),
+    ];
+    for (src, error, steps) in cases {
+        let trace = check(&mut Engine::new(), src);
+        assert_eq!(trace.result, Err(error), "{src}");
+        assert_eq!(trace.steps.len(), steps, "{src}: {:#?}", trace.steps);
+    }
+}
