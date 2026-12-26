@@ -4,6 +4,8 @@ use std::io::{self, BufRead, IsTerminal, Write};
 
 use shuntvm::Engine;
 
+mod track;
+
 /// Shows the input prompt. Skipped for piped input so scripted output stays clean.
 fn prompt(stdout: &mut io::Stdout, interactive: bool) {
     if interactive {
@@ -37,6 +39,12 @@ fn main() {
         }
         if matches!(trimmed, "exit" | "quit") {
             return;
+        }
+
+        if let Some(source) = trimmed.strip_prefix(":track ") {
+            let _ = track::run(&mut stdout, &engine, source.trim());
+            prompt(&mut stdout, interactive);
+            continue;
         }
 
         match engine.eval(trimmed) {
